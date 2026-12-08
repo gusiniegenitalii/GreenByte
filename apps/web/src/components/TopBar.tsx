@@ -1,36 +1,46 @@
+import { isGoods, isSeed } from '@greenbyte/game-contracts';
 import { useGame } from '../store/gameStore';
 import { isMockMode } from '../services/api';
 
 export function TopBar() {
-  const hud = useGame(s => s.hud);
+  const world = useGame(s => s.world);
   const level = useGame(s => s.level);
+  const levels = useGame(s => s.levels);
   const phase = useGame(s => s.phase);
   const speed = useGame(s => s.speed);
   const setSpeed = useGame(s => s.setSpeed);
   const run = useGame(s => s.run);
   const stop = useGame(s => s.stop);
   const reset = useGame(s => s.reset);
+  const loadLevel = useGame(s => s.loadLevel);
   const stepMode = useGame(s => s.stepMode);
   const setStepMode = useGame(s => s.setStepMode);
   const paused = useGame(s => s.paused);
   const step = useGame(s => s.step);
 
   const busy = phase === 'compiling' || phase === 'running';
-  const harvest = hud ? Object.entries(hud.inventory).filter(([k]) => k !== 'Seeds') : [];
-  const energyPct = hud ? Math.round((hud.energy / hud.maxEnergy) * 100) : 0;
+  const robot = world?.robot;
+  const inv = Object.entries(robot?.inventory ?? {}).filter(([, v]) => v > 0);
+  const goods = inv.filter(([k]) => isGoods(k));
+  const seeds = inv.filter(([k]) => isSeed(k)).reduce((n, [, v]) => n + v, 0);
+  const fertilizer = robot?.inventory.Fertilizer ?? 0;
+  const energyPct = robot ? Math.round((robot.energy / robot.maxEnergy) * 100) : 0;
 
   return (
     <header className="topbar">
       <div className="brand">GREEN<span>BYTE</span>{isMockMode && <em title="Без .NET: не настоящий C#">mock</em>}</div>
       <div className="stat" title="Энергия робота">
         ⚡ <div className="bar"><div style={{ width: `${energyPct}%` }} /></div>
-        <b data-testid="energy">{hud?.energy ?? '–'}</b>
+        <b data-testid="energy">{robot?.energy ?? '–'}</b>
       </div>
-      <div className="stat" title="Инвентарь">
-        🌾 <b data-testid="inventory">{harvest.length ? harvest.map(([k, v]) => `${k} ${v}`).join(', ') : '0'}</b>
-        · 🌱 <b>{hud?.inventory.Seeds ?? 0}</b>
+      <div className="stat" title="Инвентарь робота">
+        🎒 <b data-testid="inventory">{goods.length ? goods.map(([k, v]) => `${k} ${v}`).join(', ') : '—'}</b>
+        · 🌱 <b>{seeds}</b>{fertilizer > 0 && <> · 🧪 <b>{fertilizer}</b></>}
       </div>
-      <div className="stat">Уровень 1{level ? ` · ${level.title}` : ''}</div>
+      <div className="stat" title="Кредиты">💰 <b data-testid="credits">{world?.credits ?? 0}</b></div>
+      <select value={level?.id ?? ''} onChange={e => void loadLevel(e.target.value)} disabled={busy} aria-label="Уровень">
+        {levels.map((l, i) => <option key={l.id} value={l.id}>{`${i + 1}. ${l.title}`}</option>)}
+      </select>
       <div className="controls">
         <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Скорость">
           <option value={600}>Медленно</option>

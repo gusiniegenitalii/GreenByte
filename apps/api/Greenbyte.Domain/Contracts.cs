@@ -4,24 +4,30 @@ using System.Text.Json.Serialization;
 namespace Greenbyte.Domain;
 
 public sealed record PlantSnapshot(string Crop, int Stage);
-public sealed record CellSnapshot(int X, int Y, Terrain Terrain, PlantSnapshot? Plant);
+public sealed record CellSnapshot(int X, int Y, Terrain Terrain, Structure Structure, PlantSnapshot? Plant);
 public sealed record RobotSnapshot(int X, int Y, Facing Facing, int Energy, int MaxEnergy,
     Dictionary<string, int> Inventory);
+public sealed record OrderSnapshot(string Id, string Item, int Quantity, int RewardCredits, bool Done);
 public sealed record WorldSnapshot(int Width, int Height, int Tick,
-    IReadOnlyList<CellSnapshot> Cells, RobotSnapshot Robot);
+    IReadOnlyList<CellSnapshot> Cells, RobotSnapshot Robot,
+    Dictionary<string, int> Warehouse, int Credits, IReadOnlyList<OrderSnapshot> Orders);
+
+/// <summary>Результат Drone.Scan().</summary>
+public sealed record CellInfo(string Terrain, string Structure, string? Crop, int Stage, bool IsRipe);
 
 /// <summary>
 /// Событие симуляции. Для типа "grow" X/Y — координаты растения, для остальных — позиция робота
 /// после события. Facing/Energy — состояние робота после события.
-/// Типы: move, turn, harvest, plant, water, grow, fail.
+/// Типы: move, turn, harvest, plant, water, fertilize, scan, grow, deposit, consume, process,
+/// deliver, recharge, fail. Crop — название культуры или предмета; Amount — количество.
 /// </summary>
 public sealed record SimEvent(
     int Tick, string Type, int X, int Y, Facing Facing, int Energy,
     string? Crop = null, int? Stage = null, int? Amount = null,
-    string? Action = null, string? Reason = null);
+    string? Action = null, string? Reason = null, int? Reward = null, string? OrderId = null);
 
 public sealed record Evaluation(
-    bool GoalMet, int Harvested, int Goal, int Commands, int EnergySpent,
+    bool GoalMet, int Progress, int Goal, int Commands, int EnergySpent,
     int Score, int MaxScore, string Note);
 
 public sealed record ExecutionStats(int Commands, int EnergySpent);

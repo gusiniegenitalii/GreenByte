@@ -2,7 +2,7 @@
 // Это НЕ настоящий C#: распознаются только вызовы Drone.* и простые циклы for.
 // Источник правды — серверная симуляция (Greenbyte.GameEngine); здесь она дублируется минимально.
 import type {
-  CompilerDiagnostic, Facing, LevelInfo, RunResponse, SimEvent, WorldSnapshot
+  CompilerDiagnostic, Facing, LevelInfo, LevelSummary, RunResponse, SimEvent, WorldSnapshot
 } from '@greenbyte/game-contracts';
 
 const FACINGS: Facing[] = ['North', 'East', 'South', 'West'];
@@ -10,10 +10,14 @@ const DELTAS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const STARTER =
   '// Робот BYTE стоит лицом на восток.\nDrone.MoveForward();\nDrone.Harvest();\nDrone.MoveForward();\nDrone.Harvest();\n';
 
+export function mockLevels(): LevelSummary[] {
+  return [{ id: 'level-01', title: 'Первый урожай' }];
+}
+
 export function mockLevel(): LevelInfo {
   const width = 8, height = 8;
   const cells = Array.from({ length: width * height }, (_, i) => ({
-    x: i % width, y: Math.floor(i / width), terrain: 'Soil' as const, plant: null as { crop: string; stage: number } | null
+    x: i % width, y: Math.floor(i / width), terrain: 'Soil' as const, structure: 'None' as const, plant: undefined as { crop: string; stage: number } | undefined
   }));
   const at = (x: number, y: number) => cells[y * width + x];
   for (let x = 1; x <= 4; x++) at(x, 3).plant = { crop: 'Wheat', stage: 2 };
@@ -24,12 +28,13 @@ export function mockLevel(): LevelInfo {
   at(4, 5).plant = { crop: 'Wheat', stage: 0 };
   const world: WorldSnapshot = {
     width, height, tick: 0, cells,
-    robot: { x: 0, y: 3, facing: 'East', energy: 50, maxEnergy: 50, inventory: { Seeds: 5 } }
+    robot: { x: 0, y: 3, facing: 'East', energy: 50, maxEnergy: 50, inventory: { WheatSeed: 5 } },
+    warehouse: {}, credits: 0, orders: []
   };
   return {
     id: 'level-01', title: 'Первый урожай',
     description: 'Станция GREEN-01 пробуждается. Подойди к созревшей пшенице и собери 2 колоса. Чем меньше действий, тем выше оценка.',
-    starterCode: STARTER, goalCrop: 'Wheat', goalHarvest: 2, maxCommands: 500, world
+    starterCode: STARTER, goalText: 'Собрать 2 колоса пшеницы', goalTarget: 2, maxCommands: 500, world
   };
 }
 
@@ -103,7 +108,7 @@ export function mockRun(code: string, level: LevelInfo): RunResponse {
         const c = cell();
         if (!c.plant || c.plant.stage < 2) { fail('Harvest', 'nothing_to_harvest'); break; }
         if (!spend(2)) { fail('Harvest', 'no_energy'); break; }
-        const crop = c.plant.crop; c.plant = null;
+        const crop = c.plant.crop; c.plant = undefined;
         r.inventory[crop] = (r.inventory[crop] ?? 0) + 1;
         emit('harvest', { crop, amount: 1 }); w.tick++; break;
       }
@@ -111,13 +116,13 @@ export function mockRun(code: string, level: LevelInfo): RunResponse {
     }
   }
 
-  const harvested = r.inventory[level.goalCrop] ?? 0;
-  const met = harvested >= level.goalHarvest;
+  const harvested = Math.min(r.inventory.Wheat ?? 0, level.goalTarget);
+  const met = harvested >= level.goalTarget;
   const score = met ? Math.round(50 + 20 * Math.min(1, 4 / Math.max(commands, 1)) + 15 * Math.min(1, 6 / Math.max(spent, 1))) : 0;
   return {
     status: 'completed', diagnostics: [], events, final: w,
     evaluation: {
-      goalMet: met, harvested, goal: level.goalHarvest, commands, energySpent: spent, score, maxScore: 85,
+      goalMet: met, progress: harvested, goal: level.goalTarget, commands, energySpent: spent, score, maxScore: 85,
       note: 'Mock-режим: оценка приблизительная.'
     },
     stats: { commands, energySpent: spent }

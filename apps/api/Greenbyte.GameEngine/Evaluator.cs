@@ -10,8 +10,8 @@ public static class Evaluator
 {
     public static Evaluation Evaluate(Level level, Simulation sim)
     {
-        var harvested = sim.World.Robot.Inventory.GetValueOrDefault(level.GoalCrop);
-        var met = harvested >= level.GoalHarvest;
+        var progress = level.Progress(sim);
+        var met = progress >= level.GoalTarget;
 
         var completion = met ? 50.0 : 0.0;
         var efficiency = met ? 20.0 * Math.Min(1.0, (double)level.OptimalCommands / Math.Max(sim.CommandCount, 1)) : 0.0;
@@ -19,8 +19,8 @@ public static class Evaluator
 
         return new Evaluation(
             GoalMet: met,
-            Harvested: harvested,
-            Goal: level.GoalHarvest,
+            Progress: Math.Min(progress, level.GoalTarget),
+            Goal: level.GoalTarget,
             Commands: sim.CommandCount,
             EnergySpent: sim.EnergySpent,
             Score: (int)Math.Round(completion + efficiency + energy),

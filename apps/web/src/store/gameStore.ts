@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { CompilerDiagnostic, Evaluation, LevelInfo, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
+import type { CompilerDiagnostic, Evaluation, LevelInfo, LevelSummary, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
 import type { GameController } from '../game/GameController';
 import { describeEvent } from '../game/world';
-import { fetchLevel, runProgram } from '../services/api';
+import { fetchLevel, fetchLevels, runProgram } from '../services/api';
 
 export interface LogLine { kind: 'info' | 'error' | 'success' | 'event'; text: string }
 export type Phase = 'loading' | 'idle' | 'compiling' | 'running';
@@ -13,7 +13,8 @@ interface GameState {
   code: string;
   phase: Phase;
   speed: number; // мс на шаг
-  hud: WorldSnapshot['robot'] | null;
+  levels: LevelSummary[];
+  world: WorldSnapshot | null; // текущее состояние мира в ходе воспроизведения
   diagnostics: CompilerDiagnostic[];
   evaluation: Evaluation | null;
   log: LogLine[];
@@ -44,7 +45,7 @@ function writeDraft(id: string, code: string) {
 
 export const useGame = create<GameState>((set, get) => ({
   controller: null, level: null, code: '', phase: 'loading', speed: 350,
-  hud: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
+  levels: [], world: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
   stepMode: false, paused: false, releaseStep: null,
 
   setController: controller => {
@@ -64,9 +65,10 @@ export const useGame = create<GameState>((set, get) => ({
   loadLevel: async id => {
     set({ phase: 'loading' });
     try {
-      const level = await fetchLevel(id);
+      const [level, levels] = await Promise.all([fetchLevel(id), get().levels.length ? Promise.resolve(get().levels) : fetchLevels()]);
       set({
-        level, code: readDraft(id) ?? level.starterCode, phase: 'idle', hud: level.world.robot,
+        levels,
+        level, code: readDraft(id) ?? level.starterCode, phase: 'idle', world: level.world,
         diagnostics: [], evaluation: null,
         log: [{ kind: 'info', text: `Миссия «${level.title}» загружена. Нажми Run.` }]
       });
@@ -80,7 +82,7 @@ export const useGame = create<GameState>((set, get) => ({
     const { level, controller } = get();
     if (!level) return;
     get().stop();
-    set({ hud: level.world.robot, diagnostics: [], evaluation: null, phase: 'idle',
+    set({ world: level.world, diagnostics: [], evaluation: null, phase: 'idle',
       log: [{ kind: 'info', text: 'Мир сброшен.' }] });
     await controller?.load(level.world);
   },
@@ -90,7 +92,7 @@ export const useGame = create<GameState>((set, get) => ({
     if (!level || get().phase !== 'idle') return;
 
     set({ phase: 'compiling', stopRequested: false, diagnostics: [], evaluation: null,
-      log: [{ kind: 'info', text: 'Компиляция…' }], hud: level.world.robot });
+      log: [{ kind: 'info', text: 'Компиляция…' }], world: level.world });
     await controller?.load(level.world);
 
     let response;
@@ -120,7 +122,7 @@ export const useGame = create<GameState>((set, get) => ({
     };
 
     await controller?.play(response.events, speed, () => get().stopRequested, (ev, state) => {
-      set(s => ({ hud: state.robot, log: [...s.log, { kind: ev.type === 'fail' ? 'error' : 'event', text: describeEvent(ev) }] }));
+      set(s => ({ world: state, log: [...s.log, { kind: ev.type === 'fail' ? 'error' : 'event', text: describeEvent(ev) }] }));
     }, beforeEvent);
 
     const tail: LogLine[] = [];
@@ -132,7 +134,7 @@ export const useGame = create<GameState>((set, get) => ({
       const ev = response.evaluation;
       if (ev) tail.push({
         kind: ev.goalMet ? 'success' : 'info',
-        text: `${ev.goalMet ? 'Задача выполнена!' : 'Задача не выполнена.'} Урожай: ${ev.harvested}/${ev.goal}, ` +
+        text: `${ev.goalMet ? 'Задача выполнена!' : 'Задача не выполнена.'} Прогресс: ${ev.progress}/${ev.goal}, ` +
           `команд: ${ev.commands}, энергии: ${ev.energySpent}, оценка: ${ev.score}/${ev.maxScore}`
       });
     }

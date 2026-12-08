@@ -15,9 +15,20 @@ internal sealed class SimulationHost(Simulation sim) : IDroneHost
     public bool Harvest() => sim.Harvest();
     public bool Plant(string crop) => sim.Plant(crop);
     public bool Water() => sim.Water();
+    public bool Fertilize() => sim.Fertilize();
+    public ScanInfo? Scan() => sim.Scan() is { } c
+        ? new ScanInfo { Terrain = c.Terrain, Structure = c.Structure, Crop = c.Crop, Stage = c.Stage, IsRipe = c.IsRipe }
+        : null;
+    public bool Deposit() => sim.Deposit();
+    public bool Process() => sim.Process();
+    public bool Deliver() => sim.Deliver();
+    public bool Recharge() => sim.Recharge();
     public bool CanHarvest() => sim.CanHarvest();
     public int Energy => sim.Energy;
+    public int MaxEnergy => sim.MaxEnergy;
+    public int Credits => sim.Credits;
     public int InventoryCount => sim.InventoryCount;
+    public int Count(string item) => sim.Count(item);
 }
 
 public static class ProgramRunner

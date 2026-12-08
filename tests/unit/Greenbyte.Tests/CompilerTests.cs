@@ -41,6 +41,25 @@ public class CompilerTests
     }
 
     [Fact]
+    public void Phase4Api_Compiles()
+    {
+        const string code = """
+            var info = Drone.Scan();
+            if (info != null && info.IsRipe) Drone.Harvest();
+            if (Drone.Count("WheatSeed") > 0) Drone.Plant("Wheat");
+            Drone.Water();
+            Drone.Fertilize();
+            Drone.Process();
+            Drone.Deposit();
+            Drone.Deliver();
+            if (Drone.Energy < 10) Drone.Recharge();
+            int credits = Drone.Credits;
+            """;
+        var result = _compiler.Compile(code);
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+    }
+
+    [Fact]
     public void UnknownMethod_IsError()
     {
         Assert.False(_compiler.Compile("Drone.Fly();").Success);

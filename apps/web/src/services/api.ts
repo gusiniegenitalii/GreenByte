@@ -1,8 +1,15 @@
-import type { LevelInfo, RunResponse } from '@greenbyte/game-contracts';
-import { mockLevel, mockRun } from './mockApi';
+import type { LevelInfo, LevelSummary, RunResponse } from '@greenbyte/game-contracts';
+import { mockLevel, mockLevels, mockRun } from './mockApi';
 
 const mock = import.meta.env.VITE_API_MODE === 'mock';
 export const isMockMode = mock;
+
+export async function fetchLevels(): Promise<LevelSummary[]> {
+  if (mock) return mockLevels();
+  const res = await fetch('/api/levels');
+  if (!res.ok) throw new Error(`Не удалось загрузить список уровней (${res.status})`);
+  return res.json();
+}
 
 export async function fetchLevel(id: string): Promise<LevelInfo> {
   if (mock) return mockLevel();

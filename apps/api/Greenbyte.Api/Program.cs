@@ -50,6 +50,8 @@ app.UseRateLimiter();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
+app.MapGet("/api/levels", (RunProgramService service) => Results.Ok(service.GetLevels()));
+
 app.MapGet("/api/levels/{id}", (string id, RunProgramService service) =>
     service.GetLevel(id) is { } level ? Results.Ok(level) : Results.NotFound());
 

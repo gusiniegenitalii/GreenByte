@@ -18,20 +18,25 @@ public sealed record RunResponse(
     string? Error,
     ExecutionStats? Stats);
 
+public sealed record LevelSummary(string Id, string Title);
+
 public sealed record LevelInfo(
     string Id, string Title, string Description, string StarterCode,
-    string GoalCrop, int GoalHarvest, int MaxCommands, WorldSnapshot World);
+    string GoalText, int GoalTarget, int MaxCommands, WorldSnapshot World);
 
 public sealed class RunProgramService(
     CompilerService compiler, ICodeExecutor executor, ILogger<RunProgramService> logger)
 {
+    public IReadOnlyList<LevelSummary> GetLevels() =>
+        Levels.List.Select(l => new LevelSummary(l.Id, l.Title)).ToList();
+
     public LevelInfo? GetLevel(string id)
     {
         var level = Levels.Find(id);
         return level is null
             ? null
             : new LevelInfo(level.Id, level.Title, level.Description, level.StarterCode,
-                level.GoalCrop, level.GoalHarvest, level.MaxCommands, level.CreateWorld().ToSnapshot());
+                level.GoalText, level.GoalTarget, level.MaxCommands, level.CreateWorld().ToSnapshot());
     }
 
     /// <summary>null — уровень не найден.</summary>
