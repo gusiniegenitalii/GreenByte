@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Greenbyte.Worker</AssemblyName>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Greenbyte.Sdk\Greenbyte.Sdk.csproj" />
+    <ProjectReference Include="..\Greenbyte.Domain\Greenbyte.Domain.csproj" />
+    <ProjectReference Include="..\Greenbyte.GameEngine\Greenbyte.GameEngine.csproj" />
+  </ItemGroup>
+</Project>

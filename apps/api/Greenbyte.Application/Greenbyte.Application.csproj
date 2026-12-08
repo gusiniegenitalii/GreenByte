@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Greenbyte.Domain\Greenbyte.Domain.csproj" />
+    <ProjectReference Include="..\Greenbyte.GameEngine\Greenbyte.GameEngine.csproj" />
+    <ProjectReference Include="..\Greenbyte.Compiler\Greenbyte.Compiler.csproj" />
+    <ProjectReference Include="..\Greenbyte.Execution\Greenbyte.Execution.csproj" />
+  </ItemGroup>
+</Project>

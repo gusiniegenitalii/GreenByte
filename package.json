@@ -1,0 +1,12 @@
+{
+  "name": "greenbyte",
+  "private": true,
+  "workspaces": ["apps/web", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev -w @greenbyte/web",
+    "dev:mock": "VITE_API_MODE=mock npm run dev -w @greenbyte/web",
+    "build": "npm run build -w @greenbyte/web",
+    "typecheck": "npm run typecheck -w @greenbyte/web",
+    "test": "npm run test -w @greenbyte/web"
+  }
+}

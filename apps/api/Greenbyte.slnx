@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="Greenbyte.Sdk/Greenbyte.Sdk.csproj" />
+    <Project Path="Greenbyte.Domain/Greenbyte.Domain.csproj" />
+    <Project Path="Greenbyte.GameEngine/Greenbyte.GameEngine.csproj" />
+    <Project Path="Greenbyte.Compiler/Greenbyte.Compiler.csproj" />
+    <Project Path="Greenbyte.Execution/Greenbyte.Execution.csproj" />
+    <Project Path="Greenbyte.Worker/Greenbyte.Worker.csproj" />
+    <Project Path="Greenbyte.Application/Greenbyte.Application.csproj" />
+    <Project Path="Greenbyte.Api/Greenbyte.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="../../tests/unit/Greenbyte.Tests/Greenbyte.Tests.csproj" />
+  </Folder>
+</Solution>

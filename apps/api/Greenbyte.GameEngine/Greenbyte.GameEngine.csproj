@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Greenbyte.Domain\Greenbyte.Domain.csproj" />
+  </ItemGroup>
+</Project>

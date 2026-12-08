@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Greenbyte.Worker" />
+    <InternalsVisibleTo Include="Greenbyte.Tests" />
+  </ItemGroup>
+</Project>
