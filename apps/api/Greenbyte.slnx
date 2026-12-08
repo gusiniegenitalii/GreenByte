@@ -4,6 +4,7 @@
     <Project Path="Greenbyte.Domain/Greenbyte.Domain.csproj" />
     <Project Path="Greenbyte.GameEngine/Greenbyte.GameEngine.csproj" />
     <Project Path="Greenbyte.Compiler/Greenbyte.Compiler.csproj" />
+    <Project Path="Greenbyte.Infrastructure/Greenbyte.Infrastructure.csproj" />
     <Project Path="Greenbyte.Execution/Greenbyte.Execution.csproj" />
     <Project Path="Greenbyte.Worker/Greenbyte.Worker.csproj" />
     <Project Path="Greenbyte.Application/Greenbyte.Application.csproj" />
@@ -11,5 +12,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="../../tests/unit/Greenbyte.Tests/Greenbyte.Tests.csproj" />
+    <Project Path="../../tests/integration/Greenbyte.IntegrationTests/Greenbyte.IntegrationTests.csproj" />
   </Folder>
 </Solution>

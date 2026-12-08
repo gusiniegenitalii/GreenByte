@@ -57,10 +57,13 @@ export class GameScene extends Phaser.Scene {
   /** Воспроизводит события симуляции по одному. Возвращает число воспроизведённых событий. */
   async play(
     events: SimEvent[], stepMs: number, shouldStop: () => boolean,
-    onEvent: (ev: SimEvent, state: WorldSnapshot) => void
+    onEvent: (ev: SimEvent, state: WorldSnapshot) => void,
+    beforeEvent: (ev: SimEvent) => Promise<void> = () => Promise.resolve()
   ): Promise<number> {
     let played = 0;
     for (const ev of events) {
+      if (shouldStop() || !this.state) break;
+      await beforeEvent(ev); // пошаговый режим: ждём команду «Шаг»
       if (shouldStop() || !this.state) break;
       this.state = applyEvent(this.state, ev);
       // страховка: если твины были убиты (сброс мира), не зависаем навсегда

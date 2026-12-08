@@ -61,3 +61,5 @@ select, .btn { background: var(--panel-2); color: var(--text); border: 1px solid
   }
   .controls { margin-left: 0; width: 100%; }
 }
+
+.check { display: flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; white-space: nowrap; }

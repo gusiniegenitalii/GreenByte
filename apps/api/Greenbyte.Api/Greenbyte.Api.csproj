@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <ProjectReference Include="..\Greenbyte.Infrastructure\Greenbyte.Infrastructure.csproj" />
     <ProjectReference Include="..\Greenbyte.Application\Greenbyte.Application.csproj" />
     <!-- Worker копируется в выходную папку API и запускается как отдельный процесс -->
     <ProjectReference Include="..\Greenbyte.Worker\Greenbyte.Worker.csproj" />

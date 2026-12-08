@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Greenbyte.Domain;
+using Microsoft.Extensions.Logging;
 
 namespace Greenbyte.Execution;
 
@@ -30,9 +31,11 @@ public sealed class ProcessCodeExecutor : ICodeExecutor
 {
     private readonly ExecutionOptions _options;
     private readonly SemaphoreSlim _slots;
+    private readonly ILogger<ProcessCodeExecutor> _logger;
 
-    public ProcessCodeExecutor(Microsoft.Extensions.Options.IOptions<ExecutionOptions> options)
+    public ProcessCodeExecutor(Microsoft.Extensions.Options.IOptions<ExecutionOptions> options, ILogger<ProcessCodeExecutor> logger)
     {
+        _logger = logger;
         _options = options.Value;
         _slots = new SemaphoreSlim(Math.Max(1, _options.MaxParallelRuns));
     }
@@ -113,6 +116,7 @@ public sealed class ProcessCodeExecutor : ICodeExecutor
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            _logger.LogWarning("Worker killed: timeout {Timeout} ms", _options.TimeoutMs);
             return Error("timeout",
                 $"Превышен лимит времени ({_options.TimeoutMs} мс). Возможно, в программе бесконечный цикл.");
         }

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Npgsql" Version="9.0.3" />
+    <!-- SQL-миграции живут в infrastructure/database и вшиваются в сборку -->
+    <EmbeddedResource Include="..\..\..\infrastructure\database\migrations\*.sql"
+                      LogicalName="migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -4,6 +4,7 @@ using Greenbyte.Application;
 using Greenbyte.Compiler;
 using Greenbyte.Domain;
 using Greenbyte.Execution;
+using Greenbyte.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,11 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
+
+if (!builder.Environment.IsDevelopment()) builder.Logging.AddJsonConsole();
+
+var postgres = builder.Configuration.GetConnectionString("Postgres");
+if (!string.IsNullOrWhiteSpace(postgres)) builder.Services.AddPostgres(postgres);
 
 builder.Services.Configure<ExecutionOptions>(builder.Configuration.GetSection("Execution"));
 builder.Services.AddSingleton<CompilerService>();
@@ -34,6 +40,10 @@ builder.Services.AddRateLimiter(o =>
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024);
 
 var app = builder.Build();
+
+// Миграции применяются при старте, если настроена БД.
+if (app.Services.GetService<MigrationRunner>() is { } migrations)
+    await migrations.MigrateAsync();
 
 app.UseCors();
 app.UseRateLimiter();

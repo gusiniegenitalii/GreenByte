@@ -23,3 +23,21 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: dotnet build apps/api/Greenbyte.slnx -c Release
       - run: dotnet test apps/api/Greenbyte.slnx -c Release --no-build
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: greenbyte }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Применить миграции
+        env: { PGPASSWORD: ci }
+        run: |
+          for f in infrastructure/database/migrations/*.sql; do
+            psql -h localhost -U postgres -d greenbyte -v ON_ERROR_STOP=1 -f "$f"
+          done

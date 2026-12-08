@@ -29,10 +29,11 @@ export class GameController {
 
   async play(
     events: SimEvent[], stepMs: number, shouldStop: () => boolean,
-    onEvent: (ev: SimEvent, state: WorldSnapshot) => void
+    onEvent: (ev: SimEvent, state: WorldSnapshot) => void,
+    beforeEvent?: (ev: SimEvent) => Promise<void>
   ) {
     await this.ready;
-    return this.scene.play(events, stepMs, shouldStop, onEvent);
+    return this.scene.play(events, stepMs, shouldStop, onEvent, beforeEvent);
   }
 
   stop() { this.scene.stopTweens(); }

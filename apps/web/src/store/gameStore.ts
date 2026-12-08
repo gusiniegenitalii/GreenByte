@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CompilerDiagnostic, Evaluation, LevelInfo, WorldSnapshot } from '@greenbyte/game-contracts';
+import type { CompilerDiagnostic, Evaluation, LevelInfo, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
 import type { GameController } from '../game/GameController';
 import { describeEvent } from '../game/world';
 import { fetchLevel, runProgram } from '../services/api';
@@ -18,6 +18,9 @@ interface GameState {
   evaluation: Evaluation | null;
   log: LogLine[];
   stopRequested: boolean;
+  stepMode: boolean;
+  paused: boolean;
+  releaseStep: (() => void) | null;
 
   setController: (c: GameController | null) => void;
   setCode: (code: string) => void;
@@ -26,6 +29,8 @@ interface GameState {
   reset: () => Promise<void>;
   run: () => Promise<void>;
   stop: () => void;
+  setStepMode: (on: boolean) => void;
+  step: () => void;
 }
 
 const draftKey = (id: string) => `greenbyte:draft:${id}`;
@@ -40,6 +45,7 @@ function writeDraft(id: string, code: string) {
 export const useGame = create<GameState>((set, get) => ({
   controller: null, level: null, code: '', phase: 'loading', speed: 350,
   hud: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
+  stepMode: false, paused: false, releaseStep: null,
 
   setController: controller => {
     set({ controller });
@@ -107,9 +113,15 @@ export const useGame = create<GameState>((set, get) => ({
     set({ phase: 'running', diagnostics: response.diagnostics,
       log: [{ kind: 'success', text: 'Компиляция успешна. Запуск…' }] });
 
+    // 'grow' — побочное событие тика; шагом считается команда робота, поэтому паузим не перед ним.
+    const beforeEvent = (ev: SimEvent): Promise<void> => {
+      if (!get().stepMode || get().stopRequested || ev.type === 'grow') return Promise.resolve();
+      return new Promise<void>(resolve => set({ paused: true, releaseStep: resolve }));
+    };
+
     await controller?.play(response.events, speed, () => get().stopRequested, (ev, state) => {
       set(s => ({ hud: state.robot, log: [...s.log, { kind: ev.type === 'fail' ? 'error' : 'event', text: describeEvent(ev) }] }));
-    });
+    }, beforeEvent);
 
     const tail: LogLine[] = [];
     if (get().stopRequested) tail.push({ kind: 'info', text: 'Выполнение остановлено.' });
@@ -129,5 +141,18 @@ export const useGame = create<GameState>((set, get) => ({
 
   stop: () => {
     set({ stopRequested: true });
+    get().step(); // освобождаем ожидание шага, чтобы цикл воспроизведения завершился
+  },
+
+  setStepMode: on => {
+    set({ stepMode: on });
+    if (!on) get().step(); // выключили пошаговый режим во время паузы — продолжаем в обычном режиме
+  },
+
+  step: () => {
+    const release = get().releaseStep;
+    if (!release) return;
+    set({ paused: false, releaseStep: null });
+    release();
   }
 }));

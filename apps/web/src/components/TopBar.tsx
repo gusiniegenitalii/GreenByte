@@ -10,6 +10,10 @@ export function TopBar() {
   const run = useGame(s => s.run);
   const stop = useGame(s => s.stop);
   const reset = useGame(s => s.reset);
+  const stepMode = useGame(s => s.stepMode);
+  const setStepMode = useGame(s => s.setStepMode);
+  const paused = useGame(s => s.paused);
+  const step = useGame(s => s.step);
 
   const busy = phase === 'compiling' || phase === 'running';
   const harvest = hud ? Object.entries(hud.inventory).filter(([k]) => k !== 'Seeds') : [];
@@ -34,6 +38,10 @@ export function TopBar() {
           <option value={120}>Быстро</option>
           <option value={20}>Мгновенно</option>
         </select>
+        <label className="check" title="Выполнять по одной команде">
+          <input type="checkbox" checked={stepMode} onChange={e => setStepMode(e.target.checked)} data-testid="stepmode" /> Пошагово
+        </label>
+        <button className="btn" onClick={step} disabled={!paused} data-testid="step">⏭ Шаг</button>
         <button className="btn primary" onClick={run} disabled={busy || phase === 'loading'} data-testid="run">▶ Run</button>
         <button className="btn" onClick={stop} disabled={phase !== 'running'}>■ Stop</button>
         <button className="btn" onClick={reset} disabled={phase === 'loading'}>↺ Reset</button>

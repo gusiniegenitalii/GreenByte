@@ -2,6 +2,7 @@ using Greenbyte.Compiler;
 using Greenbyte.Domain;
 using Greenbyte.Execution;
 using Greenbyte.GameEngine;
+using Microsoft.Extensions.Logging;
 
 namespace Greenbyte.Application;
 
@@ -21,7 +22,8 @@ public sealed record LevelInfo(
     string Id, string Title, string Description, string StarterCode,
     string GoalCrop, int GoalHarvest, int MaxCommands, WorldSnapshot World);
 
-public sealed class RunProgramService(CompilerService compiler, ICodeExecutor executor)
+public sealed class RunProgramService(
+    CompilerService compiler, ICodeExecutor executor, ILogger<RunProgramService> logger)
 {
     public LevelInfo? GetLevel(string id)
     {
@@ -38,13 +40,25 @@ public sealed class RunProgramService(CompilerService compiler, ICodeExecutor ex
         var level = Levels.Find(request.LevelId);
         if (level is null) return null;
 
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var compiled = compiler.Compile(request.Code ?? "");
         if (!compiled.Success || compiled.Assembly is null)
+        {
+            // Исходный код игрока в логи не пишем — только метаданные.
+            logger.LogInformation("Run {Level}: compile_error ({Errors} errors, {Length} chars, {Ms} ms)",
+                level.Id, compiled.Diagnostics.Count(d => d.Severity == "Error"),
+                request.Code?.Length ?? 0, clock.ElapsedMilliseconds);
             return new RunResponse("compile_error", compiled.Diagnostics, Array.Empty<SimEvent>(),
                 null, null, null, null);
+        }
 
         var result = await executor.ExecuteAsync(
             new ExecutionRequest(Convert.ToBase64String(compiled.Assembly), level.Id, level.MaxCommands), ct);
+
+        var level2 = result.Status == "completed" ? LogLevel.Information : LogLevel.Warning;
+        logger.Log(level2, "Run {Level}: {Status} (commands={Commands}, energy={Energy}, score={Score}, {Ms} ms)",
+            level.Id, result.Status, result.Stats?.Commands, result.Stats?.EnergySpent,
+            result.Evaluation?.Score, clock.ElapsedMilliseconds);
 
         return new RunResponse(result.Status, compiled.Diagnostics, result.Events, result.Final,
             result.Evaluation, result.Error, result.Stats);
