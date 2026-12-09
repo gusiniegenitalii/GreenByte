@@ -27,6 +27,36 @@ var programs = new (string Name, string Level, string Code)[]
         Drone.MoveForward(); Drone.MoveForward();
         Drone.Deposit(); Drone.Deliver();
         """),
+    // слепой сбор: Harvest() по росткам вырывает их (события uproot + fail)
+    ("level-07-uproot", "level-07", string.Concat(Enumerable.Repeat("Drone.MoveForward();\nDrone.Harvest();\n", 5))),
+    // вложенные циклы: змейка по полю с разворотами у стены
+    ("level-14-snake", "level-14", """
+        bool right = true;
+        while (true)
+        {
+            do { Drone.Plant("Wheat"); } while (Drone.MoveForward());
+            if (right) Drone.TurnRight(); else Drone.TurnLeft();
+            if (!Drone.MoveForward()) break;
+            if (right) Drone.TurnRight(); else Drone.TurnLeft();
+            right = !right;
+        }
+        """),
+    // метод с параметром и цикл: три ряда с чередованием направления
+    ("level-20-methods", "level-20", """
+        void HarvestRow(int length)
+        {
+            for (int i = 0; i < length; i++)
+            {
+                if (Drone.CanHarvest()) { Drone.Harvest(); }
+                Drone.MoveForward();
+            }
+        }
+        HarvestRow(5);
+        Drone.TurnRight(); Drone.MoveForward(); Drone.MoveForward(); Drone.TurnRight();
+        HarvestRow(5);
+        Drone.TurnLeft(); Drone.MoveForward(); Drone.MoveForward(); Drone.TurnLeft();
+        HarvestRow(5);
+        """),
     // «песочница»: ошибки, зарядка, посадка, удобрение, полив, скан, рост, сбор, блокировка водой
     ("level-02-sandbox", "level-02", """
         Drone.Recharge();

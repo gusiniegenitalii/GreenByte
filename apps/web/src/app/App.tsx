@@ -7,8 +7,8 @@ import { TopBar } from '../components/TopBar';
 import { useGame } from '../store/gameStore';
 
 export function App() {
-  const loadLevel = useGame(s => s.loadLevel);
-  useEffect(() => { void loadLevel('level-01'); }, [loadLevel]);
+  const bootstrap = useGame(s => s.bootstrap);
+  useEffect(() => { void bootstrap(); }, [bootstrap]);
 
   return (
     <div className="layout">

@@ -18,17 +18,23 @@ public sealed record CellInfo(string Terrain, string Structure, string? Crop, in
 /// <summary>
 /// Событие симуляции. Для типа "grow" X/Y — координаты растения, для остальных — позиция робота
 /// после события. Facing/Energy — состояние робота после события.
-/// Типы: move, turn, harvest, plant, water, fertilize, scan, grow, deposit, consume, process,
-/// deliver, recharge, fail. Crop — название культуры или предмета; Amount — количество.
+/// Типы: move, turn, harvest, uproot, plant, water, fertilize, scan, grow, deposit, consume,
+/// process, deliver, recharge, fail. Crop — название культуры или предмета; Amount — количество.
 /// </summary>
 public sealed record SimEvent(
     int Tick, string Type, int X, int Y, Facing Facing, int Energy,
     string? Crop = null, int? Stage = null, int? Amount = null,
     string? Action = null, string? Reason = null, int? Reward = null, string? OrderId = null);
 
+/// <summary>Вклад каждого критерия в итоговую оценку (ТЗ, раздел 12): 50 / 20 / 15 / 15.</summary>
+public sealed record ScoreBreakdown(int Completion, int Efficiency, int Energy, int Universality);
+
+/// <summary>Результат прогона на одном из скрытых тестовых вариантов поля.</summary>
+public sealed record VariantResult(string Name, bool Passed);
+
 public sealed record Evaluation(
     bool GoalMet, int Progress, int Goal, int Commands, int EnergySpent,
-    int Score, int MaxScore, string Note);
+    int Score, int MaxScore, ScoreBreakdown Breakdown, IReadOnlyList<VariantResult> Variants);
 
 public sealed record ExecutionStats(int Commands, int EnergySpent);
 

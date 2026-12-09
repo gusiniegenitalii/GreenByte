@@ -23,6 +23,10 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: dotnet build apps/api/Greenbyte.slnx -c Release
       - run: dotnet test apps/api/Greenbyte.slnx -c Release --no-build
+      - name: Фикстуры клиента актуальны
+        run: |
+          dotnet run --project tools/FixtureGenerator -c Release -- apps/web/src/test-fixtures
+          git diff --exit-code -- apps/web/src/test-fixtures
 
   database:
     runs-on: ubuntu-latest

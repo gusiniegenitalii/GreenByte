@@ -95,6 +95,11 @@ export class GameScene extends Phaser.Scene {
           this.tweens.add({ targets: this.robot, scaleY: 0.85, yoyo: true, duration: stepMs / 2, onComplete: done });
           break;
         }
+        case 'uproot':
+          this.drawPlants();
+          this.floatText('🥀', ev.x, ev.y, '#ff6b6b');
+          this.time.delayedCall(stepMs * 0.4, done);
+          break;
         case 'plant':
         case 'water':
           this.drawPlants();

@@ -11,7 +11,7 @@ const STARTER =
   '// Робот BYTE стоит лицом на восток.\nDrone.MoveForward();\nDrone.Harvest();\nDrone.MoveForward();\nDrone.Harvest();\n';
 
 export function mockLevels(): LevelSummary[] {
-  return [{ id: 'level-01', title: 'Первый урожай' }];
+  return [{ id: 'level-01', title: 'Первый урожай', stage: 1, stageTitle: 'Первые команды', difficulty: 1, xp: 50 }];
 }
 
 export function mockLevel(): LevelInfo {
@@ -34,7 +34,11 @@ export function mockLevel(): LevelInfo {
   return {
     id: 'level-01', title: 'Первый урожай',
     description: 'Станция GREEN-01 пробуждается. Подойди к созревшей пшенице и собери 2 колоса. Чем меньше действий, тем выше оценка.',
-    starterCode: STARTER, goalText: 'Собрать 2 колоса пшеницы', goalTarget: 2, maxCommands: 500, world
+    starterCode: STARTER, goalText: 'Собрать 2 колоса пшеницы', goalTarget: 2, maxCommands: 500,
+    stage: 1, stageTitle: 'Первые команды', difficulty: 1, xp: 50, hiddenTests: 0,
+    dialog: [{ speaker: 'BYTE', text: 'Mock-режим: доступна только первая миссия.' }],
+    concept: { title: 'Команда — это вызов метода', text: 'Команды выполняются сверху вниз.', example: 'Drone.MoveForward();\nDrone.Harvest();' },
+    hints: ['Шагни вперёд и собери колос.', 'Drone.MoveForward(); Drone.Harvest();', 'Повтори дважды.'], world
   };
 }
 
@@ -76,7 +80,7 @@ function parse(code: string): { calls: Call[]; diagnostics: CompilerDiagnostic[]
 
 export function mockRun(code: string, level: LevelInfo): RunResponse {
   const { calls, diagnostics } = parse(code);
-  if (diagnostics.length) return { status: 'compile_error', diagnostics, events: [] };
+  if (diagnostics.length) return { status: 'compile_error', diagnostics, events: [], advice: [] };
 
   const w = structuredClone(level.world);
   const r = w.robot;
@@ -91,7 +95,7 @@ export function mockRun(code: string, level: LevelInfo): RunResponse {
   for (const call of calls) {
     commands++;
     if (commands > level.maxCommands) {
-      return { status: 'command_limit', diagnostics: [], events, final: w, error: 'Превышен лимит команд.' };
+      return { status: 'command_limit', diagnostics: [], events, final: w, error: 'Превышен лимит команд.', advice: [] };
     }
     const f = FACINGS.indexOf(r.facing);
     switch (call.name) {
@@ -118,13 +122,18 @@ export function mockRun(code: string, level: LevelInfo): RunResponse {
 
   const harvested = Math.min(r.inventory.Wheat ?? 0, level.goalTarget);
   const met = harvested >= level.goalTarget;
-  const score = met ? Math.round(50 + 20 * Math.min(1, 4 / Math.max(commands, 1)) + 15 * Math.min(1, 6 / Math.max(spent, 1))) : 0;
+  const eff = met ? Math.round(20 * Math.min(1, 4 / Math.max(commands, 1))) : 0;
+  const en = met ? Math.round(15 * Math.min(1, 6 / Math.max(spent, 1))) : 0;
+  const completion = met ? 50 : 0;
+  const universality = met ? 15 : 0;
+  const score = completion + eff + en + universality;
   return {
     status: 'completed', diagnostics: [], events, final: w,
     evaluation: {
-      goalMet: met, progress: harvested, goal: level.goalTarget, commands, energySpent: spent, score, maxScore: 85,
-      note: 'Mock-режим: оценка приблизительная.'
+      goalMet: met, progress: harvested, goal: level.goalTarget, commands, energySpent: spent, score, maxScore: 100,
+      breakdown: { completion, efficiency: eff, energy: en, universality }, variants: []
     },
-    stats: { commands, energySpent: spent }
+    stats: { commands, energySpent: spent },
+    advice: []
   };
 }

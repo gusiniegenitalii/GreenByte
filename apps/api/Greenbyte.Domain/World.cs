@@ -25,6 +25,8 @@ public sealed class Plant
     public int Growth { get; set; }
     public int WaterLeft { get; set; }
     public bool Fertilized { get; set; }
+    /// <summary>Политое, пока ещё не созревшее (для целей «ухаживать за ростками»).</summary>
+    public bool WateredUnripe { get; set; }
 
     /// <summary>0 — семя, 1 — росток, 2 — созрело.</summary>
     public int Stage => Growth >= GrowthNeeded ? 2 : Growth >= GrowthNeeded / 2 ? 1 : 0;
@@ -84,6 +86,8 @@ public sealed class World
     // накопительная статистика для целей миссий
     public Dictionary<string, int> HarvestedTotal { get; } = new();
     public int OrdersCompleted { get; set; }
+    public int Uprooted { get; set; }
+    public Dictionary<string, int> PlantedTotal { get; } = new();
 
     public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
 

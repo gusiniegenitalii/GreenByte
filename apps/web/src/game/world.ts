@@ -39,6 +39,9 @@ export function applyEvent(state: WorldSnapshot, ev: SimEvent): WorldSnapshot {
       cells = cells.map((c, i) => (i === idx ? { ...c, plant: undefined } : c)); // сервер опускает null-поля
       add(robot.inventory, crop, amount);
       break;
+    case 'uproot': // неспелое растение вырвано при Harvest()
+      cells = cells.map((c, i) => (i === idx ? { ...c, plant: undefined } : c));
+      break;
     case 'fertilize':
       add(robot.inventory, 'Fertilizer', -1);
       break;
@@ -69,6 +72,7 @@ export function describeEvent(ev: SimEvent): string {
     case 'move': return `Робот перешёл на (${ev.x}, ${ev.y}). Энергия: ${ev.energy}`;
     case 'turn': return `Поворот: теперь лицом на ${ev.facing}`;
     case 'harvest': return `Собрано: ${ev.crop} ×${ev.amount ?? 1}. Энергия: ${ev.energy}`;
+    case 'uproot': return `Росток вырван: ${ev.crop}! Сначала проверяй Drone.CanHarvest()`;
     case 'plant': return `Посажено: ${ev.crop}. Энергия: ${ev.energy}`;
     case 'water': return `Полито: ${ev.crop}. Энергия: ${ev.energy}`;
     case 'fertilize': return `Удобрено: ${ev.crop}. Энергия: ${ev.energy}`;
@@ -86,6 +90,7 @@ export function describeEvent(ev: SimEvent): string {
 function reasonText(reason?: string): string {
   switch (reason) {
     case 'blocked': return 'путь заблокирован';
+    case 'not_ripe': return 'растение ещё не созрело';
     case 'no_energy': return 'не хватает энергии';
     case 'nothing_to_harvest': return 'нечего собирать';
     case 'cell_occupied': return 'клетка занята';

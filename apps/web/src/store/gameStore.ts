@@ -1,8 +1,9 @@
 import { create } from 'zustand';
-import type { CompilerDiagnostic, Evaluation, LevelInfo, LevelSummary, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
+import type { Advice, CompilerDiagnostic, Evaluation, LevelInfo, LevelSummary, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
 import type { GameController } from '../game/GameController';
 import { describeEvent } from '../game/world';
 import { fetchLevel, fetchLevels, runProgram } from '../services/api';
+import { isUnlocked, loadProgress, nextLevel, recordRun, resumeId, saveProgress, type ProgressMap } from './progress';
 
 export interface LogLine { kind: 'info' | 'error' | 'success' | 'event'; text: string }
 export type Phase = 'loading' | 'idle' | 'compiling' | 'running';
@@ -14,6 +15,9 @@ interface GameState {
   phase: Phase;
   speed: number; // мс на шаг
   levels: LevelSummary[];
+  progress: ProgressMap;
+  hintsShown: number;
+  advice: Advice[];
   world: WorldSnapshot | null; // текущее состояние мира в ходе воспроизведения
   diagnostics: CompilerDiagnostic[];
   evaluation: Evaluation | null;
@@ -26,7 +30,9 @@ interface GameState {
   setController: (c: GameController | null) => void;
   setCode: (code: string) => void;
   setSpeed: (ms: number) => void;
+  bootstrap: () => Promise<void>;
   loadLevel: (id: string) => Promise<void>;
+  showHint: () => void;
   reset: () => Promise<void>;
   run: () => Promise<void>;
   stop: () => void;
@@ -45,7 +51,7 @@ function writeDraft(id: string, code: string) {
 
 export const useGame = create<GameState>((set, get) => ({
   controller: null, level: null, code: '', phase: 'loading', speed: 350,
-  levels: [], world: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
+  levels: [], progress: loadProgress(), hintsShown: 0, advice: [], world: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
   stepMode: false, paused: false, releaseStep: null,
 
   setController: controller => {
@@ -62,14 +68,31 @@ export const useGame = create<GameState>((set, get) => ({
 
   setSpeed: speed => set({ speed }),
 
+  bootstrap: async () => {
+    try {
+      const levels = await fetchLevels();
+      set({ levels });
+      await get().loadLevel(resumeId(levels, get().progress));
+    } catch (e) {
+      set({ phase: 'idle', log: [{ kind: 'error', text: (e as Error).message + ' — проверь, что API запущен (или используй npm run dev:mock).' }] });
+    }
+  },
+
+  showHint: () => {
+    const level = get().level;
+    if (level) set(s => ({ hintsShown: Math.min(s.hintsShown + 1, level.hints.length) }));
+  },
+
   loadLevel: async id => {
+    const { levels, progress } = get();
+    if (levels.length && !isUnlocked(levels, progress, id)) return; // миссия ещё закрыта
     set({ phase: 'loading' });
     try {
       const [level, levels] = await Promise.all([fetchLevel(id), get().levels.length ? Promise.resolve(get().levels) : fetchLevels()]);
       set({
         levels,
         level, code: readDraft(id) ?? level.starterCode, phase: 'idle', world: level.world,
-        diagnostics: [], evaluation: null,
+        diagnostics: [], evaluation: null, advice: [], hintsShown: 0,
         log: [{ kind: 'info', text: `Миссия «${level.title}» загружена. Нажми Run.` }]
       });
       await get().controller?.load(level.world);
@@ -82,7 +105,7 @@ export const useGame = create<GameState>((set, get) => ({
     const { level, controller } = get();
     if (!level) return;
     get().stop();
-    set({ world: level.world, diagnostics: [], evaluation: null, phase: 'idle',
+    set({ world: level.world, diagnostics: [], evaluation: null, advice: [], phase: 'idle',
       log: [{ kind: 'info', text: 'Мир сброшен.' }] });
     await controller?.load(level.world);
   },
@@ -91,7 +114,7 @@ export const useGame = create<GameState>((set, get) => ({
     const { level, controller, code, speed } = get();
     if (!level || get().phase !== 'idle') return;
 
-    set({ phase: 'compiling', stopRequested: false, diagnostics: [], evaluation: null,
+    set({ phase: 'compiling', stopRequested: false, diagnostics: [], evaluation: null, advice: [],
       log: [{ kind: 'info', text: 'Компиляция…' }], world: level.world });
     await controller?.load(level.world);
 
@@ -112,7 +135,7 @@ export const useGame = create<GameState>((set, get) => ({
       return;
     }
 
-    set({ phase: 'running', diagnostics: response.diagnostics,
+    set({ phase: 'running', diagnostics: response.diagnostics, advice: response.advice ?? [],
       log: [{ kind: 'success', text: 'Компиляция успешна. Запуск…' }] });
 
     // 'grow' — побочное событие тика; шагом считается команда робота, поэтому паузим не перед ним.
@@ -138,7 +161,21 @@ export const useGame = create<GameState>((set, get) => ({
           `команд: ${ev.commands}, энергии: ${ev.energySpent}, оценка: ${ev.score}/${ev.maxScore}`
       });
     }
-    set(s => ({ phase: 'idle', evaluation: get().stopRequested ? null : response.evaluation ?? null, log: [...s.log, ...tail] }));
+    // прогресс обновляется только по завершённому (не остановленному) запуску
+    let progress = get().progress;
+    if (!get().stopRequested && response.evaluation) {
+      const wasDone = progress[level.id]?.completed;
+      progress = recordRun(progress, level.id, response.evaluation);
+      saveProgress(progress);
+      const next = nextLevel(get().levels, level.id);
+      if (response.evaluation.goalMet && !wasDone && next) {
+        tail.push({ kind: 'success', text: `Открыта новая миссия: «${next.title}»` });
+      }
+    }
+    set(s => ({
+      progress, paused: false, releaseStep: null, phase: 'idle',
+      evaluation: get().stopRequested ? null : response.evaluation ?? null, log: [...s.log, ...tail]
+    }));
   },
 
   stop: () => {

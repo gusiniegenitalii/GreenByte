@@ -27,7 +27,7 @@ export const seedOf = (crop: string): string => `${crop}Seed`;
 export const isGoods = (item: string): boolean => !isSeed(item) && item !== 'Fertilizer';
 
 export type SimEventType =
-  | 'move' | 'turn' | 'harvest' | 'plant' | 'water' | 'fertilize' | 'scan' | 'grow'
+  | 'move' | 'turn' | 'harvest' | 'uproot' | 'plant' | 'water' | 'fertilize' | 'scan' | 'grow'
   | 'deposit' | 'consume' | 'process' | 'deliver' | 'recharge' | 'fail';
 
 /** Для 'grow' x/y — координаты растения; для остальных — позиция робота после события. */
@@ -42,10 +42,19 @@ export interface CompilerDiagnostic {
   line: number; column: number; endLine: number; endColumn: number;
 }
 
+export interface ScoreBreakdown { completion: number; efficiency: number; energy: number; universality: number }
+export interface VariantResult { name: string; passed: boolean }
 export interface Evaluation {
   goalMet: boolean; progress: number; goal: number; commands: number; energySpent: number;
-  score: number; maxScore: number; note: string;
+  score: number; maxScore: number; breakdown: ScoreBreakdown; variants: VariantResult[];
 }
+
+/** Совет по структуре кода. Не влияет на оценку. */
+export interface Advice { code: string; message: string; line: number }
+
+/** Звёзды за миссию: 0 — не выполнена, 1 — выполнена, 2 — хорошо (≥80), 3 — отлично (≥95). */
+export const starsFor = (goalMet: boolean, score: number): number =>
+  !goalMet ? 0 : score >= 95 ? 3 : score >= 80 ? 2 : 1;
 
 export type RunStatus =
   | 'compile_error' | 'completed' | 'runtime_error' | 'command_limit' | 'timeout' | 'worker_error';
@@ -55,10 +64,18 @@ export interface RunResponse {
   status: RunStatus; diagnostics: CompilerDiagnostic[]; events: SimEvent[];
   final?: WorldSnapshot; evaluation?: Evaluation; error?: string;
   stats?: { commands: number; energySpent: number };
+  advice: Advice[];
 }
 
-export interface LevelSummary { id: string; title: string }
+export interface LevelSummary {
+  id: string; title: string; stage: number; stageTitle: string; difficulty: number; xp: number;
+}
+export interface DialogLine { speaker: string; text: string }
+export interface Concept { title: string; text: string; example: string }
 export interface LevelInfo {
   id: string; title: string; description: string; starterCode: string;
-  goalText: string; goalTarget: number; maxCommands: number; world: WorldSnapshot;
+  goalText: string; goalTarget: number; maxCommands: number;
+  stage: number; stageTitle: string; difficulty: number; xp: number; hiddenTests: number;
+  dialog: DialogLine[]; concept?: Concept | null; hints: string[];
+  world: WorldSnapshot;
 }

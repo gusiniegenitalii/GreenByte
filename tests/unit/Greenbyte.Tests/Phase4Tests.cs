@@ -162,11 +162,11 @@ public class Phase4Tests
         Assert.True(sim.World.Orders[0].Done);
         Assert.Equal(0, sim.World.Warehouse["Flour"]);
 
-        var ev = Evaluator.Evaluate(level, sim);
+        var ev = Evaluator.Evaluate(level, sim, Array.Empty<VariantResult>());
         Assert.True(ev.GoalMet);
         Assert.Equal(15, ev.Commands);
         Assert.Equal(21, ev.EnergySpent);
-        Assert.Equal(85, ev.Score);
+        Assert.Equal(100, ev.Score);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class Phase4Tests
         var level = Levels.Find(Levels.MillId)!;
         var sim = new Simulation(level.CreateWorld(), level.MaxCommands);
         sim.MoveForward(); sim.Harvest();
-        Assert.False(Evaluator.Evaluate(level, sim).GoalMet);
+        Assert.False(Evaluator.Evaluate(level, sim, Array.Empty<VariantResult>()).GoalMet);
     }
 
     [Fact]

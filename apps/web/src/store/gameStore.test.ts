@@ -75,6 +75,15 @@ describe('game store', () => {
     expect(useGame.getState().evaluation).toBeNull();
   });
 
+  it('refuses to open a locked mission', async () => {
+    const levels = ['level-01', 'level-03'].map((id, i) => ({
+      id, title: id, stage: 1, stageTitle: 's', difficulty: 1, xp: 10 + i
+    }));
+    useGame.setState({ levels, progress: {} });
+    await useGame.getState().loadLevel('level-03');          // предыдущая не пройдена
+    expect(useGame.getState().level?.id).toBe('level-01');
+  });
+
   it('shows compile errors and does not play anything', async () => {
     const { controller, played } = fakeController();
     useGame.setState({ controller: controller as never, code: 'Drone.Fly();' });

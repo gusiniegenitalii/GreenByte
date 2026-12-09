@@ -18,7 +18,17 @@ public sealed class Simulation
     {
         _world = world;
         _maxCommands = maxCommands;
+        foreach (var cell in world.Cells)
+        {
+            if (cell.Plant is null) continue;
+            InitialPlants++;
+            if (cell.Plant.Stage == 2) InitialRipe++;
+        }
     }
+
+    /// <summary>Сколько растений и созревших растений было на карте в начале (для целей миссий).</summary>
+    public int InitialPlants { get; }
+    public int InitialRipe { get; }
 
     public World World => _world;
     public IReadOnlyList<SimEvent> Events => _events;
@@ -79,8 +89,18 @@ public sealed class Simulation
         BeginCommand();
         var r = _world.Robot;
         var cell = CurrentCell();
-        if (cell.Plant is not { Stage: 2 } plant)
+        if (cell.Plant is null)
             return Fail("Harvest", "nothing_to_harvest");
+        if (cell.Plant.Stage < 2)
+        {
+            // Неспелое растение вырывается: поэтому перед сбором нужно проверять CanHarvest().
+            var lost = cell.Plant;
+            cell.Plant = null;
+            _world.Uprooted++;
+            Emit("uproot", r.X, r.Y, crop: lost.Crop, stage: lost.Stage);
+            return Fail("Harvest", "not_ripe");
+        }
+        var plant = cell.Plant;
         if (!Spend(EnergyCosts.Harvest))
             return Fail("Harvest", "no_energy");
 
@@ -108,6 +128,7 @@ public sealed class Simulation
             return Fail("Plant", "no_energy");
 
         r.Inventory[Items.SeedOf(crop)]--;
+        _world.PlantedTotal[crop] = _world.PlantedTotal.GetValueOrDefault(crop) + 1;
         cell.Plant = new Plant { Crop = crop, GrowthNeeded = def.GrowthNeeded };
         Emit("plant", r.X, r.Y, crop: crop, stage: 0);
         EndCommand();
@@ -124,6 +145,7 @@ public sealed class Simulation
         if (!Spend(EnergyCosts.Water))
             return Fail("Water", "no_energy");
 
+        if (cell.Plant.Stage < 2) cell.Plant.WateredUnripe = true;
         cell.Plant.WaterLeft = cell.Terrain == Terrain.Sand ? Crops.WaterDuration / 2 : Crops.WaterDuration;
         Emit("water", r.X, r.Y, crop: cell.Plant.Crop, stage: cell.Plant.Stage);
         EndCommand();

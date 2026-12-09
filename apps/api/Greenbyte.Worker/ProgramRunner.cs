@@ -38,35 +38,49 @@ public static class ProgramRunner
         var level = Levels.Find(request.LevelId)
                     ?? throw new InvalidOperationException($"Unknown level '{request.LevelId}'.");
 
-        var world = level.CreateWorld();
-        var sim = new Simulation(world, Math.Min(request.MaxCommands, level.MaxCommands));
-
+        var limit = Math.Min(request.MaxCommands, level.MaxCommands);
         var assembly = Assembly.Load(Convert.FromBase64String(request.AssemblyBase64));
         var entry = assembly.EntryPoint ?? throw new InvalidOperationException("Program has no entry point.");
 
-        Drone.Host = new SimulationHost(sim);
+        // 1. Основной (видимый игроку) прогон: из него берутся события для анимации.
+        var world = level.CreateWorld();
+        var sim = new Simulation(world, limit);
+        var (status, error) = Invoke(entry, sim);
 
-        var status = "completed";
-        string? error = null;
+        // 2. Скрытые варианты поля — только если основной прогон достиг цели (экономим время).
+        var variants = new List<VariantResult>();
+        if (level.Goal.Measure(sim).Met)
+        {
+            foreach (var variant in level.Variants)
+            {
+                var vsim = new Simulation(variant.Create(), limit);
+                var (vStatus, _) = Invoke(entry, vsim);
+                variants.Add(new VariantResult(variant.Name, vStatus == "completed" && level.Goal.Measure(vsim).Met));
+            }
+        }
+
+        return new ExecutionResult(
+            status, sim.Events.ToList(), world.ToSnapshot(), Evaluator.Evaluate(level, sim, variants), error,
+            new ExecutionStats(sim.CommandCount, sim.EnergySpent));
+    }
+
+    private static (string Status, string? Error) Invoke(MethodInfo entry, Simulation sim)
+    {
+        Drone.Host = new SimulationHost(sim);
         try
         {
             var args = entry.GetParameters().Length == 0 ? null : new object[] { Array.Empty<string>() };
             entry.Invoke(null, args);
+            return ("completed", null);
         }
         catch (TargetInvocationException ex) when (ex.InnerException is CommandLimitExceededException limit)
         {
-            status = "command_limit";
-            error = limit.Message;
+            return ("command_limit", limit.Message);
         }
         catch (TargetInvocationException ex)
         {
-            status = "runtime_error";
             var inner = ex.InnerException ?? ex;
-            error = $"{inner.GetType().Name}: {inner.Message}";
+            return ("runtime_error", $"{inner.GetType().Name}: {inner.Message}");
         }
-
-        return new ExecutionResult(
-            status, sim.Events.ToList(), world.ToSnapshot(), Evaluator.Evaluate(level, sim), error,
-            new ExecutionStats(sim.CommandCount, sim.EnergySpent));
     }
 }

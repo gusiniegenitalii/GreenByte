@@ -53,9 +53,9 @@ public class SimulationTests
         var sim = new Simulation(level.CreateWorld(), level.MaxCommands);
         sim.MoveForward(); sim.Harvest(); sim.MoveForward(); sim.Harvest();
 
-        var ev = Evaluator.Evaluate(level, sim);
+        var ev = Evaluator.Evaluate(level, sim, Array.Empty<VariantResult>());
         Assert.True(ev.GoalMet);
-        Assert.Equal(85, ev.Score);
+        Assert.Equal(100, ev.Score);
     }
 
     [Fact]
