@@ -2,6 +2,7 @@ import { isGoods, isSeed, type LevelSummary } from '@greenbyte/game-contracts';
 import { useGame } from '../store/gameStore';
 import { isMockMode } from '../services/api';
 import { isUnlocked } from '../store/progress';
+import { ProfileBar } from './ProfileBar';
 
 export function TopBar() {
   const world = useGame(s => s.world);
@@ -53,6 +54,7 @@ export function TopBar() {
           </optgroup>
         ))}
       </select>
+      <ProfileBar />
       <div className="controls">
         <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Скорость">
           <option value={600}>Медленно</option>

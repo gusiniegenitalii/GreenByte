@@ -1,4 +1,5 @@
 using Greenbyte.Application;
+using Greenbyte.Application.Players;
 using Greenbyte.Compiler;
 using Greenbyte.Execution;
 using Greenbyte.GameEngine;
@@ -139,5 +140,19 @@ public class MissionTests
         Assert.NotNull(info.Concept);
         Assert.True(info.Hints.Count >= 3);
         Assert.Equal(5, info.GoalTarget);
+    }
+}
+
+public class CatalogMigrationTests
+{
+    [Fact]
+    public void MigrationsContain_EveryAchievementAndTechnology()
+    {
+        var sql = string.Join("\n", MigrationRunner.LoadMigrations().Select(m => m.Sql));
+        foreach (var a in Achievements.All)
+            Assert.Contains($"('{a.Id}', '{a.Title.Replace("'", "''")}', '{a.Description.Replace("'", "''")}')", sql);
+        foreach (var t in TechTree.All)
+            Assert.Contains($"('{t.Id}', '{t.Branch}', '{t.Title.Replace("'", "''")}', {t.Cost})", sql);
+        Assert.Contains("token_hash", sql);
     }
 }

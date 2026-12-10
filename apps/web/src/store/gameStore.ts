@@ -1,9 +1,13 @@
 import { create } from 'zustand';
-import type { Advice, CompilerDiagnostic, Evaluation, LevelInfo, LevelSummary, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
+import type { Advice, CompilerDiagnostic, Evaluation, LevelInfo, LevelSummary, MeResponse, ProgressUpdate, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
 import type { GameController } from '../game/GameController';
 import { describeEvent } from '../game/world';
-import { fetchLevel, fetchLevels, runProgram } from '../services/api';
+import { fetchLevel, fetchLevels, loadPlayer, MissionLockedError, runProgram } from '../services/api';
 import { isUnlocked, loadProgress, nextLevel, recordRun, resumeId, saveProgress, type ProgressMap } from './progress';
+
+export interface Toast { id: number; kind: 'xp' | 'levelup' | 'achievement' | 'unlock'; text: string }
+
+export type Panel = 'none' | 'achievements' | 'tech' | 'programs';
 
 export interface LogLine { kind: 'info' | 'error' | 'success' | 'event'; text: string }
 export type Phase = 'loading' | 'idle' | 'compiling' | 'running';
@@ -16,6 +20,13 @@ interface GameState {
   speed: number; // мс на шаг
   levels: LevelSummary[];
   progress: ProgressMap;
+  me: MeResponse | null;          // профиль с сервера (null — режим без сервера)
+  toasts: Toast[];
+  panel: Panel;
+  setPanel: (panel: Panel) => void;
+  dismissToast: (id: number) => void;
+  applyServerUpdate: (update: ProgressUpdate) => void;
+  setMe: (me: MeResponse) => void;
   hintsShown: number;
   advice: Advice[];
   world: WorldSnapshot | null; // текущее состояние мира в ходе воспроизведения
@@ -51,7 +62,7 @@ function writeDraft(id: string, code: string) {
 
 export const useGame = create<GameState>((set, get) => ({
   controller: null, level: null, code: '', phase: 'loading', speed: 350,
-  levels: [], progress: loadProgress(), hintsShown: 0, advice: [], world: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
+  levels: [], progress: loadProgress(), me: null, toasts: [], panel: 'none', hintsShown: 0, advice: [], world: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
   stepMode: false, paused: false, releaseStep: null,
 
   setController: controller => {
@@ -70,12 +81,48 @@ export const useGame = create<GameState>((set, get) => ({
 
   bootstrap: async () => {
     try {
-      const levels = await fetchLevels();
-      set({ levels });
-      await get().loadLevel(resumeId(levels, get().progress));
+      const [levels, me] = await Promise.all([fetchLevels(), loadPlayer()]);
+      // с сервером источник прогресса — профиль игрока; без сервера — локальное хранилище
+      const progress = me ? progressFromMe(me) : get().progress;
+      set({ levels, me, progress });
+      await get().loadLevel(resumeId(levels, progress));
     } catch (e) {
       set({ phase: 'idle', log: [{ kind: 'error', text: (e as Error).message + ' — проверь, что API запущен (или используй npm run dev:mock).' }] });
     }
+  },
+
+  setMe: me => set({ me, progress: progressFromMe(me) }),
+
+  setPanel: panel => set({ panel }),
+
+  dismissToast: id => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
+
+  /** Применяет результат засчитанного запуска (опыт, уровень, достижения) и показывает уведомления. */
+  applyServerUpdate: update => {
+    const toasts: Toast[] = [];
+    if (update.xpGained > 0) toasts.push({ id: nextToastId(), kind: 'xp', text: `+${update.xpGained} опыта` });
+    if (update.levelUp) toasts.push({ id: nextToastId(), kind: 'levelup', text: `Новый уровень: ${update.profile.level}! +1 очко технологий` });
+    for (const a of update.newAchievements)
+      toasts.push({ id: nextToastId(), kind: 'achievement', text: `🏆 ${a.title}` });
+    if (update.unlockedMissionTitle)
+      toasts.push({ id: nextToastId(), kind: 'unlock', text: `Открыта миссия «${update.unlockedMissionTitle}»` });
+
+    set(s => ({
+      toasts: [...s.toasts, ...toasts],
+      me: s.me && {
+        ...s.me,
+        profile: update.profile,
+        progress: [...s.me.progress.filter(p => p.missionId !== update.mission.missionId), update.mission],
+        achievements: [...s.me.achievements, ...update.newAchievements]
+      },
+      progress: {
+        ...s.progress,
+        [update.mission.missionId]: {
+          completed: update.mission.completed, bestScore: update.mission.bestScore,
+          stars: update.mission.stars, attempts: update.mission.attempts
+        }
+      }
+    }));
   },
 
   showHint: () => {
@@ -122,7 +169,7 @@ export const useGame = create<GameState>((set, get) => ({
     try {
       response = await runProgram(level.id, code);
     } catch (e) {
-      set({ phase: 'idle', log: [{ kind: 'error', text: (e as Error).message }] });
+      set({ phase: 'idle', log: [{ kind: 'error', text: e instanceof MissionLockedError ? e.message : (e as Error).message }] });
       return;
     }
 
@@ -161,9 +208,12 @@ export const useGame = create<GameState>((set, get) => ({
           `команд: ${ev.commands}, энергии: ${ev.energySpent}, оценка: ${ev.score}/${ev.maxScore}`
       });
     }
-    // прогресс обновляется только по завершённому (не остановленному) запуску
+    // прогресс: сервер уже посчитал его сам (response.progress); без сервера — локальное хранилище
     let progress = get().progress;
-    if (!get().stopRequested && response.evaluation) {
+    if (!get().stopRequested && response.progress) {
+      get().applyServerUpdate(response.progress);
+      progress = get().progress;
+    } else if (!get().stopRequested && response.evaluation) {
       const wasDone = progress[level.id]?.completed;
       progress = recordRun(progress, level.id, response.evaluation);
       saveProgress(progress);
@@ -195,3 +245,11 @@ export const useGame = create<GameState>((set, get) => ({
     release();
   }
 }));
+
+let toastCounter = 0;
+const nextToastId = () => ++toastCounter;
+
+function progressFromMe(me: MeResponse): ProgressMap {
+  return Object.fromEntries(me.progress.map(p => [p.missionId,
+    { completed: p.completed, bestScore: p.bestScore, stars: p.stars, attempts: p.attempts }]));
+}

@@ -65,6 +65,8 @@ export interface RunResponse {
   final?: WorldSnapshot; evaluation?: Evaluation; error?: string;
   stats?: { commands: number; energySpent: number };
   advice: Advice[];
+  /** Только для авторизованного игрока: что засчитано за этот запуск. */
+  progress?: ProgressUpdate;
 }
 
 export interface LevelSummary {
@@ -79,3 +81,26 @@ export interface LevelInfo {
   dialog: DialogLine[]; concept?: Concept | null; hints: string[];
   world: WorldSnapshot;
 }
+
+// ---------- игрок: прогресс, опыт, достижения, технологии, программы ----------
+export interface ProfileView {
+  username: string; level: number; experience: number;
+  xpForCurrentLevel: number; xpForNextLevel: number; techPointsAvailable: number; maxLevel: boolean;
+}
+export interface MissionProgressView {
+  missionId: string; completed: boolean; bestScore: number; stars: number; attempts: number;
+}
+export interface AchievementView { id: string; title: string; description: string }
+export interface MeResponse {
+  profile: ProfileView; progress: MissionProgressView[]; achievements: AchievementView[]; technologies: string[];
+}
+export interface ProgressUpdate {
+  xpGained: number; levelUp: boolean; profile: ProfileView; mission: MissionProgressView;
+  newAchievements: AchievementView[]; unlockedMissionId?: string | null; unlockedMissionTitle?: string | null;
+}
+export interface TechnologyView {
+  id: string; branch: string; title: string; description: string; cost: number;
+  requires?: string | null; effects: string[];
+}
+export interface SavedProgram { id: string; name: string; source: string; updatedAt: string }
+export interface PlayerRegistration { playerId: string; username: string; token: string }

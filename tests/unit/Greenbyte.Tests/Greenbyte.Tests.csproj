@@ -14,6 +14,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2" />
   </ItemGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\..\apps\api\Greenbyte.Application\Greenbyte.Application.csproj" />
     <ProjectReference Include="..\..\..\apps\api\Greenbyte.Domain\Greenbyte.Domain.csproj" />
     <ProjectReference Include="..\..\..\apps\api\Greenbyte.GameEngine\Greenbyte.GameEngine.csproj" />
     <ProjectReference Include="..\..\..\apps\api\Greenbyte.Compiler\Greenbyte.Compiler.csproj" />

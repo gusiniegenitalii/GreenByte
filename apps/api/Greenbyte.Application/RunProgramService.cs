@@ -1,3 +1,4 @@
+using Greenbyte.Application.Players;
 using Greenbyte.Compiler;
 using Greenbyte.Domain;
 using Greenbyte.Execution;
@@ -17,7 +18,8 @@ public sealed record RunResponse(
     Evaluation? Evaluation,
     string? Error,
     ExecutionStats? Stats,
-    IReadOnlyList<Advice> Advice);
+    IReadOnlyList<Advice> Advice,
+    ProgressUpdate? Progress = null);
 
 public sealed record LevelSummary(
     string Id, string Title, int Stage, string StageTitle, int Difficulty, int Xp);
