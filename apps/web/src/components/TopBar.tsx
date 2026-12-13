@@ -1,7 +1,8 @@
-import { isGoods, isSeed, type LevelSummary } from '@greenbyte/game-contracts';
+import type { LevelSummary } from '@greenbyte/game-contracts';
 import { useGame } from '../store/gameStore';
 import { isMockMode } from '../services/api';
 import { isUnlocked } from '../store/progress';
+import { installApp } from '../pwa';
 import { ProfileBar } from './ProfileBar';
 
 export function TopBar() {
@@ -10,6 +11,8 @@ export function TopBar() {
   const levels = useGame(s => s.levels);
   const progress = useGame(s => s.progress);
   const phase = useGame(s => s.phase);
+  const online = useGame(s => s.online);
+  const canInstall = useGame(s => s.canInstall);
   const speed = useGame(s => s.speed);
   const setSpeed = useGame(s => s.setSpeed);
   const run = useGame(s => s.run);
@@ -23,24 +26,22 @@ export function TopBar() {
 
   const busy = phase === 'compiling' || phase === 'running';
   const robot = world?.robot;
-  const inv = Object.entries(robot?.inventory ?? {}).filter(([, v]) => v > 0);
-  const goods = inv.filter(([k]) => isGoods(k));
-  const seeds = inv.filter(([k]) => isSeed(k)).reduce((n, [, v]) => n + v, 0);
-  const fertilizer = robot?.inventory.Fertilizer ?? 0;
   const energyPct = robot ? Math.round((robot.energy / robot.maxEnergy) * 100) : 0;
+  const canRun = !busy && phase !== 'loading' && (online || isMockMode);
 
   return (
     <header className="topbar">
       <div className="brand">GREEN<span>BYTE</span>{isMockMode && <em title="Без .NET: не настоящий C#">mock</em>}</div>
-      <div className="stat" title="Энергия робота">
-        ⚡ <div className="bar"><div style={{ width: `${energyPct}%` }} /></div>
-        <b data-testid="energy">{robot?.energy ?? '–'}</b>
+
+      <div className="stats">
+        <div className="stat" title="Энергия робота">
+          ⚡ <div className="bar"><div style={{ width: `${energyPct}%` }} /></div>
+          <b data-testid="energy">{robot?.energy ?? '–'}</b>
+        </div>
+        <div className="stat" title="Кредиты">💰 <b data-testid="credits">{world?.credits ?? 0}</b></div>
+        {canInstall && <button className="btn small install" onClick={() => void installApp()} data-testid="install">⬇ Установить</button>}
       </div>
-      <div className="stat" title="Инвентарь робота">
-        🎒 <b data-testid="inventory">{goods.length ? goods.map(([k, v]) => `${k} ${v}`).join(', ') : '—'}</b>
-        · 🌱 <b>{seeds}</b>{fertilizer > 0 && <> · 🧪 <b>{fertilizer}</b></>}
-      </div>
-      <div className="stat" title="Кредиты">💰 <b data-testid="credits">{world?.credits ?? 0}</b></div>
+
       <select className="mission-select" value={level?.id ?? ''} onChange={e => void loadLevel(e.target.value)}
               disabled={busy} aria-label="Миссия" data-testid="mission-select">
         {groupByStage(levels).map(group => (
@@ -54,21 +55,25 @@ export function TopBar() {
           </optgroup>
         ))}
       </select>
+
       <ProfileBar />
+
       <div className="controls">
-        <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Скорость">
-          <option value={600}>Медленно</option>
-          <option value={350}>Нормально</option>
-          <option value={120}>Быстро</option>
-          <option value={20}>Мгновенно</option>
-        </select>
+        <button className="btn primary run" onClick={run} disabled={!canRun} data-testid="run"
+                title={online ? 'Запустить программу' : 'Нет соединения с сервером'}>▶ Run</button>
+        <button className="btn" onClick={stop} disabled={phase !== 'running'} data-testid="stop" aria-label="Остановить">■<span className="lbl"> Stop</span></button>
+        <button className="btn" onClick={reset} disabled={phase === 'loading'} data-testid="reset" aria-label="Сбросить мир">↺<span className="lbl"> Reset</span></button>
         <label className="check" title="Выполнять по одной команде">
-          <input type="checkbox" checked={stepMode} onChange={e => setStepMode(e.target.checked)} data-testid="stepmode" /> Пошагово
+          <input type="checkbox" checked={stepMode} onChange={e => setStepMode(e.target.checked)} data-testid="stepmode" aria-label="Пошаговый режим" />
+          <span className="lbl">Пошагово</span><span className="ico">👣</span>
         </label>
-        <button className="btn" onClick={step} disabled={!paused} data-testid="step">⏭ Шаг</button>
-        <button className="btn primary" onClick={run} disabled={busy || phase === 'loading'} data-testid="run">▶ Run</button>
-        <button className="btn" onClick={stop} disabled={phase !== 'running'}>■ Stop</button>
-        <button className="btn" onClick={reset} disabled={phase === 'loading'}>↺ Reset</button>
+        <button className="btn" onClick={step} disabled={!paused} data-testid="step" aria-label="Следующая команда">⏭<span className="lbl"> Шаг</span></button>
+        <select value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Скорость" className="speed">
+          <option value={600}>🐢 Медленно</option>
+          <option value={350}>🚶 Нормально</option>
+          <option value={120}>🏃 Быстро</option>
+          <option value={20}>⚡ Мгновенно</option>
+        </select>
       </div>
     </header>
   );

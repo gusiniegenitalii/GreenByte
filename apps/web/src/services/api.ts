@@ -3,6 +3,7 @@ import type {
   SavedProgram, TechnologyView
 } from '@greenbyte/game-contracts';
 import { mockLevel, mockLevels, mockRun } from './mockApi';
+import { isCachedByServiceWorker, reportConnectivity } from './connectivity';
 
 const mock = import.meta.env.VITE_API_MODE === 'mock';
 export const isMockMode = mock;
@@ -32,45 +33,78 @@ function headers(json = false): HeadersInit {
   return h;
 }
 
+/** Сервер недоступен (нет сети). Редактор и черновики при этом продолжают работать. */
+export class OfflineError extends Error {
+  constructor() { super('Нет соединения с сервером. Код сохраняется на устройстве, запуск программ вернётся вместе с сетью.'); }
+}
+
+/** fetch, который превращает сетевой сбой в OfflineError (HTTP-ошибки остаются обычными ответами). */
+async function request(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    const res = await fetch(input, init);
+    if (!isCachedByServiceWorker(input)) reportConnectivity(true);
+    return res;
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    reportConnectivity(false);
+    throw new OfflineError();
+  }
+}
+
 export class MissionLockedError extends Error {
   constructor() { super('Эта миссия ещё закрыта: сначала выполни предыдущую.'); }
 }
 
 async function register(): Promise<void> {
-  const res = await fetch('/api/players', { method: 'POST' });
+  const res = await request('/api/players', { method: 'POST' });
   if (!res.ok) throw new Error(`Не удалось создать профиль (${res.status})`);
   writeToken(((await res.json()) as PlayerRegistration).token);
 }
 
-/** Профиль игрока; при первом запуске (или если токен устарел) создаёт гостя. null — режим без сервера. */
+const ME_CACHE_KEY = 'greenbyte:me:v1';
+
+/**
+ * Профиль игрока; при первом запуске (или если токен устарел) создаёт гостя. null — режим без сервера.
+ * Без сети отдаёт последнюю сохранённую копию профиля, чтобы приложение открывалось офлайн.
+ */
 export async function loadPlayer(): Promise<MeResponse | null> {
   if (mock) return null;
-  if (!readToken()) await register();
+  try {
+    if (!readToken()) await register();
 
-  let res = await fetch('/api/me', { headers: headers() });
-  if (res.status === 401) { writeToken(null); await register(); res = await fetch('/api/me', { headers: headers() }); }
-  if (!res.ok) throw new Error(`Не удалось загрузить профиль (${res.status})`);
-  return res.json();
+    let res = await request('/api/me', { headers: headers() });
+    if (res.status === 401) { writeToken(null); await register(); res = await request('/api/me', { headers: headers() }); }
+    if (!res.ok) throw new Error(`Не удалось загрузить профиль (${res.status})`);
+
+    const me = (await res.json()) as MeResponse;
+    try { localStorage.setItem(ME_CACHE_KEY, JSON.stringify(me)); } catch { /* нет хранилища */ }
+    return me;
+  } catch (e) {
+    if (e instanceof OfflineError) {
+      try { const cached = localStorage.getItem(ME_CACHE_KEY); if (cached) return JSON.parse(cached) as MeResponse; } catch { /* битый кэш */ }
+    }
+    throw e;
+  }
 }
 
 // ---------- каталог ----------
 export async function fetchLevels(): Promise<LevelSummary[]> {
   if (mock) return mockLevels();
-  const res = await fetch('/api/levels');
+  const res = await request('/api/levels');
   if (!res.ok) throw new Error(`Не удалось загрузить список уровней (${res.status})`);
   return res.json();
 }
 
 export async function fetchLevel(id: string): Promise<LevelInfo> {
   if (mock) return mockLevel();
-  const res = await fetch(`/api/levels/${encodeURIComponent(id)}`);
+  const res = await request(`/api/levels/${encodeURIComponent(id)}`);
   if (!res.ok) throw new Error(`Не удалось загрузить уровень (${res.status})`);
   return res.json();
 }
 
 export async function runProgram(levelId: string, code: string): Promise<RunResponse> {
   if (mock) return mockRun(code, mockLevel());
-  const res = await fetch('/api/run', { method: 'POST', headers: headers(true), body: JSON.stringify({ levelId, code }) });
+  const res = await request('/api/run', { method: 'POST', headers: headers(true), body: JSON.stringify({ levelId, code }) });
   if (res.status === 429) throw new Error('Слишком много запусков. Подожди минуту.');
   if (res.status === 403) throw new MissionLockedError();
   if (!res.ok) throw new Error(`Ошибка сервера (${res.status})`);
@@ -79,7 +113,7 @@ export async function runProgram(levelId: string, code: string): Promise<RunResp
 
 // ---------- достижения, технологии, программы ----------
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: headers() });
+  const res = await request(url, { headers: headers() });
   if (!res.ok) throw new Error(`Ошибка сервера (${res.status})`);
   return res.json();
 }
@@ -89,7 +123,7 @@ export const fetchTechnologies = (): Promise<TechnologyView[]> => getJson('/api/
 export const fetchPrograms = (): Promise<SavedProgram[]> => getJson('/api/programs');
 
 export async function unlockTechnology(id: string): Promise<{ profile: ProfileView; technologies: string[] }> {
-  const res = await fetch(`/api/me/technologies/${encodeURIComponent(id)}`, { method: 'POST', headers: headers() });
+  const res = await request(`/api/me/technologies/${encodeURIComponent(id)}`, { method: 'POST', headers: headers() });
   if (res.status === 409) {
     const { error } = (await res.json()) as { error: string };
     throw new Error(({
@@ -103,13 +137,13 @@ export async function unlockTechnology(id: string): Promise<{ profile: ProfileVi
 }
 
 export async function saveProgram(name: string, source: string): Promise<SavedProgram> {
-  const res = await fetch('/api/programs', { method: 'POST', headers: headers(true), body: JSON.stringify({ name, source }) });
+  const res = await request('/api/programs', { method: 'POST', headers: headers(true), body: JSON.stringify({ name, source }) });
   if (res.status === 400) throw new Error(((await res.json()) as { error: string }).error);
   if (!res.ok) throw new Error(`Ошибка сервера (${res.status})`);
   return res.json();
 }
 
 export async function deleteProgram(id: string): Promise<void> {
-  const res = await fetch(`/api/programs/${id}`, { method: 'DELETE', headers: headers() });
+  const res = await request(`/api/programs/${id}`, { method: 'DELETE', headers: headers() });
   if (!res.ok && res.status !== 404) throw new Error(`Ошибка сервера (${res.status})`);
 }

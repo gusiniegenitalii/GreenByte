@@ -55,3 +55,34 @@ jobs:
           for f in infrastructure/database/migrations/*.sql; do
             psql -h localhost -U postgres -d greenbyte -v ON_ERROR_STOP=1 -f "$f"
           done
+
+  # Сквозные проверки в настоящем браузере: языковой сервер в редакторе, черновики, офлайн, установка PWA, мобильная раскладка.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: npm ci
+      - run: npm run build
+      - run: dotnet publish apps/api/Greenbyte.Api/Greenbyte.Api.csproj -c Release -o out/api
+      - name: Запуск API (хранилище в памяти) и клиента
+        run: |
+          ASPNETCORE_URLS=http://127.0.0.1:5080 nohup dotnet out/api/Greenbyte.Api.dll > api.log 2>&1 &
+          npm run preview -w @greenbyte/web -- --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
+          for i in $(seq 1 40); do
+            curl -sf http://127.0.0.1:4173/api/health && break
+            sleep 1
+          done
+      - name: E2E
+        env:
+          BASE_URL: http://127.0.0.1:4173
+          CHROME_PATH: /usr/bin/google-chrome
+          CHROME_ARGS: --no-sandbox
+          SHOTS: e2e-shots
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-screenshots, path: e2e-shots }

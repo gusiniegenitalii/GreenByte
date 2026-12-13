@@ -13,14 +13,17 @@ export class GameController {
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
-      width: 640,
-      height: 380,
+      // холст всегда равен контейнеру; камера сцены сама подгоняет карту под доступное место
+      // min: пока вкладка «Карта» скрыта, контейнер имеет нулевой размер — холст нулевого размера ломает WebGL
+      scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%', min: { width: 160, height: 160 } },
       backgroundColor: '#101c15',
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
       scene: this.scene,
       render: { antialias: false, pixelArt: true }
     });
   }
+
+  /** Пересчитать масштаб холста (вкладка стала видимой, окно/контейнер изменили размер). */
+  refresh() { this.game.scale.refresh(); }
 
   async load(world: WorldSnapshot) {
     await this.ready;

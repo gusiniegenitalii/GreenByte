@@ -5,6 +5,8 @@ using Greenbyte.Application.Players;
 using Greenbyte.Compiler;
 using Greenbyte.Execution;
 using Greenbyte.GameEngine;
+using Greenbyte.LanguageServer;
+using System.Text.Json;
 using Greenbyte.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +31,8 @@ builder.Services.AddSingleton<CompilerService>();
 builder.Services.AddSingleton<ICodeExecutor, ProcessCodeExecutor>();
 builder.Services.AddSingleton<RunProgramService>();
 builder.Services.AddSingleton<PlayerService>();
+builder.Services.AddSingleton<LanguageService>();
+builder.Services.AddSingleton<LanguageServerHost>();
 
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
               ?? new[] { "http://localhost:5173" };
@@ -40,6 +44,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("run", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("lsp", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 300, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("register", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
@@ -128,6 +135,12 @@ app.MapDelete("/api/programs/{programId:guid}", async (Guid programId, HttpConte
     if (auth.Id is not { } id) return Results.Unauthorized();
     return await players.DeleteProgramAsync(id, programId, ct) ? Results.NoContent() : Results.NotFound();
 });
+
+// ---------- языковой сервер (LSP поверх HTTP) ----------
+// Полезная нагрузка — JSON-RPC 2.0 с методами LSP; код программы не исполняется.
+app.MapPost("/api/lsp", (JsonElement request, LanguageServerHost lsp) =>
+    lsp.Handle(request) is { } response ? Results.Json(response) : Results.NoContent())
+    .RequireRateLimiting("lsp");
 
 // ---------- запуск программы ----------
 // Без токена — анонимный запуск (ничего не сохраняется). С токеном — прогресс засчитывается.

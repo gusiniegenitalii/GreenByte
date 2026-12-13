@@ -38,21 +38,7 @@ public sealed class CompilerService
         if (code.Length > MaxCodeLength)
             return Failure("GB000", $"Программа слишком длинная (максимум {MaxCodeLength} символов).");
 
-        var parse = new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.None, SourceCodeKind.Regular);
-        var userTree = CSharpSyntaxTree.ParseText(code, parse, path: "program.cs");
-        var usingsTree = CSharpSyntaxTree.ParseText(GlobalUsings, parse, path: "usings.g.cs");
-
-        var compilation = CSharpCompilation.Create(
-            "UserProgram",
-            new[] { usingsTree, userTree },
-            References.Value,
-            new CSharpCompilationOptions(
-                OutputKind.ConsoleApplication,
-                optimizationLevel: OptimizationLevel.Release,
-                allowUnsafe: false,
-                checkOverflow: true,
-                nullableContextOptions: NullableContextOptions.Disable,
-                deterministic: true));
+        var (compilation, userTree) = CreateCompilation(code);
 
         var diagnostics = new List<CompilerDiagnostic>();
         foreach (var d in compilation.GetDiagnostics())
@@ -85,6 +71,50 @@ public sealed class CompilerService
         return new CompileResult(true, ms.ToArray(), diagnostics);
     }
 
+    /// <summary>Компиляция без Emit: быстрые диагностики для редактора (языковой сервер).</summary>
+    public IReadOnlyList<CompilerDiagnostic> Diagnose(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return Array.Empty<CompilerDiagnostic>();
+        if (code.Length > MaxCodeLength)
+            return new[] { new CompilerDiagnostic("GB000", "Error", $"Программа слишком длинная (максимум {MaxCodeLength} символов).", 1, 1, 1, 1) };
+
+        var (compilation, userTree) = CreateCompilation(code);
+        var result = new List<CompilerDiagnostic>();
+        foreach (var d in compilation.GetDiagnostics())
+        {
+            if (d.Severity < DiagnosticSeverity.Warning) continue;
+            if (d.Location.IsInSource && d.Location.SourceTree != userTree) continue;
+            result.Add(Convert(d));
+        }
+        if (result.All(d => d.Severity != "Error"))
+            result.AddRange(ApiGuard.Check(compilation, userTree));
+        return result;
+    }
+
+    /// <summary>
+    /// Единая сборка компиляции пользовательской программы: те же ссылки, глобальные using и опции,
+    /// что при запуске, — поэтому редактор и запуск всегда видят одно и то же.
+    /// </summary>
+    public static (CSharpCompilation Compilation, SyntaxTree UserTree) CreateCompilation(string code)
+    {
+        var parse = new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.None, SourceCodeKind.Regular);
+        var userTree = CSharpSyntaxTree.ParseText(code, parse, path: "program.cs");
+        var usingsTree = CSharpSyntaxTree.ParseText(GlobalUsings, parse, path: "usings.g.cs");
+
+        var compilation = CSharpCompilation.Create(
+            "UserProgram",
+            new[] { usingsTree, userTree },
+            References.Value,
+            new CSharpCompilationOptions(
+                OutputKind.ConsoleApplication,
+                optimizationLevel: OptimizationLevel.Release,
+                allowUnsafe: false,
+                checkOverflow: true,
+                nullableContextOptions: NullableContextOptions.Disable,
+                deterministic: true));
+        return (compilation, userTree);
+    }
+
     private static CompilerDiagnostic Convert(Diagnostic d)
     {
         if (!d.Location.IsInSource)
@@ -109,7 +139,12 @@ public sealed class CompilerService
             .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
             .ToList();
 
-        refs.Add(MetadataReference.CreateFromFile(typeof(Drone).Assembly.Location));
+        // документация SDK (Greenbyte.Sdk.xml рядом с dll) — для подсказок в редакторе
+        var sdkPath = typeof(Drone).Assembly.Location;
+        var xml = Path.ChangeExtension(sdkPath, ".xml");
+        refs.Add(File.Exists(xml)
+            ? MetadataReference.CreateFromFile(sdkPath, documentation: new XmlFileDocumentationProvider(xml))
+            : MetadataReference.CreateFromFile(sdkPath));
         return refs.ToArray();
     }
 }

@@ -5,6 +5,7 @@
     <Project Path="Greenbyte.GameEngine/Greenbyte.GameEngine.csproj" />
     <Project Path="Greenbyte.Compiler/Greenbyte.Compiler.csproj" />
     <Project Path="Greenbyte.Infrastructure/Greenbyte.Infrastructure.csproj" />
+    <Project Path="Greenbyte.LanguageServer/Greenbyte.LanguageServer.csproj" />
     <Project Path="Greenbyte.Execution/Greenbyte.Execution.csproj" />
     <Project Path="Greenbyte.Worker/Greenbyte.Worker.csproj" />
     <Project Path="Greenbyte.Application/Greenbyte.Application.csproj" />

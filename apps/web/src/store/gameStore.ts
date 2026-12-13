@@ -2,14 +2,15 @@ import { create } from 'zustand';
 import type { Advice, CompilerDiagnostic, Evaluation, LevelInfo, LevelSummary, MeResponse, ProgressUpdate, SimEvent, WorldSnapshot } from '@greenbyte/game-contracts';
 import type { GameController } from '../game/GameController';
 import { describeEvent } from '../game/world';
-import { fetchLevel, fetchLevels, loadPlayer, MissionLockedError, runProgram } from '../services/api';
+import { fetchLevel, fetchLevels, loadPlayer, MissionLockedError, OfflineError, runProgram } from '../services/api';
 import { isUnlocked, loadProgress, nextLevel, recordRun, resumeId, saveProgress, type ProgressMap } from './progress';
 
-export interface Toast { id: number; kind: 'xp' | 'levelup' | 'achievement' | 'unlock'; text: string }
+export interface Toast { id: number; kind: 'xp' | 'levelup' | 'achievement' | 'unlock' | 'info'; text: string }
 
 export type Panel = 'none' | 'achievements' | 'tech' | 'programs';
 
-export interface LogLine { kind: 'info' | 'error' | 'success' | 'event'; text: string }
+export type Tab = 'mission' | 'map' | 'code' | 'console';
+export interface LogLine { kind: 'info' | 'error' | 'success' | 'event'; text: string; at?: { line: number; column: number } }
 export type Phase = 'loading' | 'idle' | 'compiling' | 'running';
 
 interface GameState {
@@ -40,6 +41,23 @@ interface GameState {
 
   setController: (c: GameController | null) => void;
   setCode: (code: string) => void;
+  resetCode: () => void;
+  draftSavedAt: number | null;
+  /** Адаптивная раскладка: активная вкладка (на широком экране видны все секции). */
+  activeTab: Tab;
+  setActiveTab: (tab: Tab) => void;
+  /** Запрос редактору: перейти к строке (клик по ошибке в консоли). nonce нужен, чтобы повторный клик срабатывал. */
+  focus: { line: number; column: number; nonce: number } | null;
+  jumpTo: (line: number, column: number) => void;
+  clearLog: () => void;
+  online: boolean;
+  setOnline: (online: boolean) => void;
+  refreshPlayer: () => Promise<void>;
+  updateReady: (() => void) | null;
+  setUpdateReady: (apply: (() => void) | null) => void;
+  canInstall: boolean;
+  setCanInstall: (v: boolean) => void;
+  pushToast: (kind: Toast['kind'], text: string) => void;
   setSpeed: (ms: number) => void;
   bootstrap: () => Promise<void>;
   loadLevel: (id: string) => Promise<void>;
@@ -56,12 +74,18 @@ const draftKey = (id: string) => `greenbyte:draft:${id}`;
 function readDraft(id: string): string | null {
   try { return localStorage.getItem(draftKey(id)); } catch { return null; }
 }
+function clearDraft(id: string) {
+  try { localStorage.removeItem(draftKey(id)); } catch { /* хранилище недоступно */ }
+}
 function writeDraft(id: string, code: string) {
   try { localStorage.setItem(draftKey(id), code); } catch { /* хранилище недоступно — работаем без черновика */ }
 }
 
 export const useGame = create<GameState>((set, get) => ({
   controller: null, level: null, code: '', phase: 'loading', speed: 350,
+  draftSavedAt: null, activeTab: 'mission', focus: null,
+  online: typeof navigator === 'undefined' ? true : navigator.onLine,
+  updateReady: null, canInstall: false,
   levels: [], progress: loadProgress(), me: null, toasts: [], panel: 'none', hintsShown: 0, advice: [], world: null, diagnostics: [], evaluation: null, log: [], stopRequested: false,
   stepMode: false, paused: false, releaseStep: null,
 
@@ -72,10 +96,37 @@ export const useGame = create<GameState>((set, get) => ({
   },
 
   setCode: code => {
-    set({ code });
+    set({ code, diagnostics: [] });
     const id = get().level?.id;
-    if (id) writeDraft(id, code);
+    if (id) { writeDraft(id, code); set({ draftSavedAt: Date.now() }); }
   },
+
+  /** Вернуть стартовый код миссии и удалить черновик. */
+  resetCode: () => {
+    const level = get().level;
+    if (!level) return;
+    clearDraft(level.id);
+    set({ code: level.starterCode, diagnostics: [], draftSavedAt: null,
+      log: [{ kind: 'info', text: 'Код сброшен к стартовому.' }] });
+  },
+
+  setActiveTab: activeTab => set({ activeTab }),
+  jumpTo: (line, column) => set({ focus: { line, column, nonce: Date.now() }, activeTab: 'code' }),
+  clearLog: () => set({ log: [] }),
+
+  setOnline: online => set({ online }),
+
+  /** После возвращения сети: обновить профиль с сервера. */
+  refreshPlayer: async () => {
+    try {
+      const me = await loadPlayer();
+      if (me) get().setMe(me);
+    } catch { /* сервер ещё недоступен — повторим при следующем событии */ }
+  },
+
+  setUpdateReady: updateReady => set({ updateReady }),
+  setCanInstall: canInstall => set({ canInstall }),
+  pushToast: (kind, text) => set(s => ({ toasts: [...s.toasts, { id: nextToastId(), kind, text }] })),
 
   setSpeed: speed => set({ speed }),
 
@@ -136,11 +187,16 @@ export const useGame = create<GameState>((set, get) => ({
     set({ phase: 'loading' });
     try {
       const [level, levels] = await Promise.all([fetchLevel(id), get().levels.length ? Promise.resolve(get().levels) : fetchLevels()]);
+      const draft = readDraft(id);
+      const restored = draft !== null && draft !== level.starterCode;
       set({
         levels,
-        level, code: readDraft(id) ?? level.starterCode, phase: 'idle', world: level.world,
-        diagnostics: [], evaluation: null, advice: [], hintsShown: 0,
-        log: [{ kind: 'info', text: `Миссия «${level.title}» загружена. Нажми Run.` }]
+        level, code: draft ?? level.starterCode, phase: 'idle', world: level.world,
+        diagnostics: [], evaluation: null, advice: [], hintsShown: 0, draftSavedAt: null, activeTab: 'mission',
+        log: [
+          { kind: 'info', text: `Миссия «${level.title}» загружена. Нажми Run.` },
+          ...(restored ? [{ kind: 'info' as const, text: '📝 Восстановлен ваш черновик. Кнопка «Сбросить» вернёт стартовый код.' }] : [])
+        ]
       });
       await get().controller?.load(level.world);
     } catch (e) {
@@ -169,20 +225,25 @@ export const useGame = create<GameState>((set, get) => ({
     try {
       response = await runProgram(level.id, code);
     } catch (e) {
-      set({ phase: 'idle', log: [{ kind: 'error', text: e instanceof MissionLockedError ? e.message : (e as Error).message }] });
+      const offline = e instanceof OfflineError;
+      set({ phase: 'idle', online: offline ? false : get().online,
+        log: [{ kind: 'error', text: e instanceof MissionLockedError || offline ? e.message : (e as Error).message }] });
       return;
     }
 
     if (response.status === 'compile_error') {
+      set({ activeTab: 'code' });
       set({
         phase: 'idle', diagnostics: response.diagnostics,
         log: [{ kind: 'error', text: 'Ошибки компиляции:' },
-          ...response.diagnostics.map<LogLine>(d => ({ kind: 'error', text: `  [${d.line}:${d.column}] ${d.code}: ${d.message}` }))]
+          ...response.diagnostics.map<LogLine>(d => ({
+            kind: 'error', text: `[${d.line}:${d.column}] ${d.code}: ${d.message}`, at: { line: d.line, column: d.column }
+          }))]
       });
       return;
     }
 
-    set({ phase: 'running', diagnostics: response.diagnostics, advice: response.advice ?? [],
+    set({ activeTab: 'map', phase: 'running', diagnostics: response.diagnostics, advice: response.advice ?? [],
       log: [{ kind: 'success', text: 'Компиляция успешна. Запуск…' }] });
 
     // 'grow' — побочное событие тика; шагом считается команда робота, поэтому паузим не перед ним.

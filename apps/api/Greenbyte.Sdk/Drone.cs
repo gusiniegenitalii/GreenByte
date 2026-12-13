@@ -1,12 +1,17 @@
 namespace Greenbyte.Sdk;
 
-/// <summary>Результат Drone.Scan(): что находится на текущей клетке.</summary>
+/// <summary>Результат <c>Drone.Scan()</c>: что находится на текущей клетке.</summary>
 public sealed class ScanInfo
 {
+    /// <summary>Тип местности: Soil, Fertile, Sand, Rock, Tree или Water.</summary>
     public string Terrain { get; init; } = "";
+    /// <summary>Объект на клетке: None, Mill, Warehouse или Charger.</summary>
     public string Structure { get; init; } = "";
+    /// <summary>Название культуры или null, если растения нет.</summary>
     public string? Crop { get; init; }
+    /// <summary>Стадия роста: 0 — семя, 1 — росток, 2 — созрело.</summary>
     public int Stage { get; init; }
+    /// <summary>true, если растение созрело и его можно собрать.</summary>
     public bool IsRipe { get; init; }
 }
 
@@ -35,8 +40,8 @@ public interface IDroneHost
 }
 
 /// <summary>
-/// Единственная точка доступа пользовательской программы к миру.
-/// Программа не получает ссылок на симуляцию — только эти методы.
+/// Робот BYTE: единственная точка доступа программы к миру.
+/// Программа не получает ссылок на симуляцию — только эти команды.
 /// </summary>
 public static class Drone
 {
@@ -46,39 +51,50 @@ public static class Drone
     private static IDroneHost H =>
         Host ?? throw new InvalidOperationException("Drone is not connected to a simulation.");
 
+    /// <summary>Шаг вперёд (⚡1). Вернёт false, если путь закрыт (стена, камень, дерево, вода) или не хватает энергии.</summary>
     public static bool MoveForward() => H.MoveForward();
+    /// <summary>Шаг назад (⚡1). Вернёт false, если путь закрыт.</summary>
     public static bool MoveBackward() => H.MoveBackward();
+    /// <summary>Повернуть налево на месте (бесплатно, но занимает один такт).</summary>
     public static bool TurnLeft() => H.TurnLeft();
+    /// <summary>Повернуть направо на месте (бесплатно, но занимает один такт).</summary>
     public static bool TurnRight() => H.TurnRight();
 
+    /// <summary>Собрать спелое растение на текущей клетке (⚡2). Внимание: неспелое растение будет вырвано!</summary>
     public static bool Harvest() => H.Harvest();
-    /// <summary>Посадить культуру: "Wheat", "Carrot", "Potato", "Corn", "Pumpkin". Нужны семена.</summary>
+    /// <summary>Посадить культуру на текущей клетке (⚡2). Нужны семена этой культуры.</summary>
+    /// <param name="crop">Название культуры: "Wheat", "Carrot", "Potato", "Corn" или "Pumpkin".</param>
     public static bool Plant(string crop) => H.Plant(crop);
+    /// <summary>Полить растение на текущей клетке (⚡1). Растёт только политое растение.</summary>
     public static bool Water() => H.Water();
-    /// <summary>Удобрить растение на текущей клетке (⚡3, нужен Fertilizer).</summary>
+    /// <summary>Удобрить растение на текущей клетке (⚡3): рост вдвое быстрее. Нужен Fertilizer.</summary>
     public static bool Fertilize() => H.Fertilize();
-    /// <summary>Осмотреть текущую клетку (⚡1). null, если не хватило энергии.</summary>
+    /// <summary>Осмотреть текущую клетку (⚡1). Вернёт null, если не хватило энергии.</summary>
     public static ScanInfo? Scan() => H.Scan();
 
-    /// <summary>Сдать весь урожай и продукты на склад (стоя на складе).</summary>
+    /// <summary>Сдать весь урожай и продукты на склад (⚡1). Робот должен стоять на складе.</summary>
     public static bool Deposit() => H.Deposit();
-    /// <summary>Переработать одну партию на мельнице (стоя на мельнице).</summary>
+    /// <summary>Переработать одну партию на мельнице (⚡2): 2 Wheat → 1 Flour, 2 Corn → 1 Cornmeal.</summary>
     public static bool Process() => H.Process();
-    /// <summary>Выполнить готовые заказы из запасов склада (стоя на складе).</summary>
+    /// <summary>Выполнить заказы, покрытые запасами склада (⚡1). Робот должен стоять на складе.</summary>
     public static bool Deliver() => H.Deliver();
-    /// <summary>Зарядиться до максимума (стоя на зарядной станции).</summary>
+    /// <summary>Зарядиться до максимума (бесплатно). Робот должен стоять на зарядной станции.</summary>
     public static bool Recharge() => H.Recharge();
 
-    /// <summary>Есть ли на текущей клетке созревшее растение.</summary>
+    /// <summary>Есть ли на текущей клетке созревшее растение. Бесплатно и не занимает такт.</summary>
     public static bool CanHarvest() => H.CanHarvest();
-    /// <summary>Синоним CanHarvest() — имя из ТЗ.</summary>
+    /// <summary>Синоним <c>CanHarvest()</c>.</summary>
     public static bool IsCropReady() => H.CanHarvest();
 
+    /// <summary>Текущий заряд робота.</summary>
     public static int Energy => H.Energy;
+    /// <summary>Максимальный заряд робота.</summary>
     public static int MaxEnergy => H.MaxEnergy;
+    /// <summary>Накопленные кредиты.</summary>
     public static int Credits => H.Credits;
     /// <summary>Количество собранного урожая и продуктов в инвентаре (семена и удобрения не считаются).</summary>
     public static int InventoryCount => H.InventoryCount;
-    /// <summary>Количество конкретного предмета в инвентаре: Drone.Count("Wheat"), Drone.Count("WheatSeed").</summary>
+    /// <summary>Количество конкретного предмета в инвентаре.</summary>
+    /// <param name="item">Название предмета, например "Wheat" или "WheatSeed".</param>
     public static int Count(string item) => H.Count(item);
 }

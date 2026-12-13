@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useGame, type Toast } from '../store/gameStore';
 
-const ICON: Record<Toast['kind'], string> = { xp: '✨', levelup: '⬆️', achievement: '', unlock: '🔓' };
+const ICON: Record<Toast['kind'], string> = { xp: '✨', levelup: '⬆️', achievement: '', unlock: '🔓', info: 'ℹ️' };
 
 export function Toasts() {
   const toasts = useGame(s => s.toasts);

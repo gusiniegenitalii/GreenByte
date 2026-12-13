@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- XML-документация нужна языковому серверу: из неё берутся подсказки в редакторе -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Greenbyte.Worker" />
     <InternalsVisibleTo Include="Greenbyte.Tests" />

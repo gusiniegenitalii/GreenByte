@@ -11,7 +11,7 @@ export function ProfileBar() {
 
   return (
     <div className="profile" data-testid="profile">
-      <span className="muted" title="Гостевой профиль: хранится на сервере, привязан к этому браузеру">👤 {p.username}</span>
+      <span className="muted username" title="Гостевой профиль: хранится на сервере, привязан к этому браузеру">👤 {p.username}</span>
       <b data-testid="player-level">Ур. {p.level}</b>
       <div className="bar xp" title={p.maxLevel ? 'Максимальный уровень' : `${p.experience} / ${p.xpForNextLevel} XP`}>
         <div style={{ width: `${pct}%` }} />

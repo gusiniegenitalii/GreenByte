@@ -41,12 +41,35 @@ export class GameScene extends Phaser.Scene {
     this.arrow = this.add.graphics();
     this.robot = this.add.container(0, 0, [body, this.arrow]).setDepth(10);
 
+    this.scale.on('resize', () => this.fitCamera());
     this.onReady?.();
+  }
+
+  /**
+   * Подгоняет камеру под реальные границы изометрической карты: любое поле (3×4, 6×6, 8×8)
+   * и любой контейнер (широкий десктоп, высокий телефон) используют место полностью.
+   */
+  private fitCamera() {
+    if (!this.state) return;
+    const w = this.scale.width;
+    const h = this.scale.height;
+    if (w < 50 || h < 50) return;                      // вкладка скрыта — размер ещё нулевой
+
+    const { width: gw, height: gh } = this.state;
+    const left = ORIGIN_X - gh * (TW / 2);
+    const right = ORIGIN_X + gw * (TW / 2);
+    const top = ORIGIN_Y - 40;                          // запас над верхним тайлом: растения и робот выше клетки
+    const bottom = ORIGIN_Y + (gw + gh) * (TH / 2) + 8;
+    const pad = 16;
+
+    const zoom = Math.min((w - pad * 2) / (right - left), (h - pad * 2) / (bottom - top), 2.2);
+    this.cameras.main.setZoom(zoom).centerOn((left + right) / 2, (top + bottom) / 2);
   }
 
   loadWorld(snapshot: WorldSnapshot) {
     this.tweens.killAll();
     this.state = structuredClone(snapshot);
+    this.fitCamera();
     this.drawTiles();
     this.drawPlants();
     const c = tileCenter(snapshot.robot.x, snapshot.robot.y);

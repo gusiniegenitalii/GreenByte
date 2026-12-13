@@ -8,7 +8,7 @@ namespace Greenbyte.Compiler;
 /// Запрещает обращение к опасным и недетерминированным API (ТЗ п. 6.2).
 /// Это defense in depth: настоящая граница безопасности — отдельный процесс с лимитами.
 /// </summary>
-internal static class ApiGuard
+public static class ApiGuard
 {
     private static readonly string[] ForbiddenNamespaces =
     {
@@ -52,7 +52,8 @@ internal static class ApiGuard
         return result;
     }
 
-    private static bool IsForbidden(ISymbol symbol)
+    /// <summary>true, если символ недоступен в программах игрока (опасный или недетерминированный API).</summary>
+    public static bool IsForbidden(ISymbol symbol)
     {
         var ns = symbol is INamespaceSymbol self
             ? self.ToDisplayString()
