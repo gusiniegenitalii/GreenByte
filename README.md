@@ -44,6 +44,38 @@ npm run dev                                     # web на :5173 (проксир
 
 Весь стек в Docker: `cp .env.example .env`, задайте пароль, затем `docker compose up --build` → http://localhost:8080.
 
+## Запуск с телефона (iPhone / Android)
+
+Приложение не запускается «на самом телефоне»: его нужно запустить на компьютере (или сервере), а телефон открывает его как сайт.
+Нужны **.NET SDK 10**, **Node 22+**.
+
+**1. Быстро, в одной Wi-Fi сети (без установки как приложения).**
+
+```bash
+npm install
+dotnet run --project apps/api/Greenbyte.Api            # терминал 1: API на :5080
+npm run dev -w @greenbyte/web -- --host                # терминал 2: клиент; Vite покажет «Network: http://192.168.x.x:5173»
+```
+
+Открой этот адрес в Safari на телефоне. Игра работает, но по `http://` Service Worker не включится: без HTTPS нет ни офлайна, ни установки.
+
+**2. С установкой как приложения (PWA): HTTPS-туннель.**
+
+```bash
+npm install && npm run build
+dotnet run --project apps/api/Greenbyte.Api            # терминал 1
+npm run preview -w @greenbyte/web -- --host            # терминал 2: собранный клиент на :4173 (проксирует /api)
+cloudflared tunnel --url http://localhost:4173         # терминал 3: напечатает https://что-то.trycloudflare.com
+```
+
+Открой выданный `https://…` в **Safari** → «Поделиться» → **«На экран „Домой“»**. (В iOS нет кнопки «Установить» и события
+установки — только это меню.) Адреса `*.trycloudflare.com`, `*.ngrok-free.app`, `*.ngrok.app`, `*.loca.lt` уже разрешены в `vite.config.ts`.
+
+**iOS: профиль гостя в Safari и в иконке на экране — разные хранилища.** Сначала добавь на экран «Домой», потом играй уже оттуда,
+иначе прогресс из Safari в приложение не перенесётся.
+
+**3. Постоянно:** сервер (VPS) с `docker compose up --build` за обратным прокси с HTTPS (Caddy/nginx + домен).
+
 ## Тесты
 
 ```bash

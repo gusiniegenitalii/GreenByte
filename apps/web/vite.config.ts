@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const TUNNEL_HOSTS = ['.trycloudflare.com', '.ngrok-free.app', '.ngrok.app', '.loca.lt', '.lhr.life'];
+
 export default defineConfig({
   plugins: [
     react(),
@@ -48,8 +50,9 @@ export default defineConfig({
       devOptions: { enabled: false }
     })
   ],
-  server: { port: 5173, proxy: { '/api': 'http://localhost:5080' } },
-  preview: { proxy: { '/api': 'http://localhost:5080' } },
+  // allowedHosts: адреса популярных HTTPS-туннелей, чтобы открыть приложение с телефона (PWA требует HTTPS)
+  server: { port: 5173, proxy: { '/api': 'http://localhost:5080' }, allowedHosts: TUNNEL_HOSTS },
+  preview: { port: 4173, proxy: { '/api': 'http://localhost:5080' }, allowedHosts: TUNNEL_HOSTS },
   build: { chunkSizeWarningLimit: 6000 },
   test: { environment: 'node', exclude: ['**/node_modules/**', '**/e2e/**'] }
 });
