@@ -26,6 +26,11 @@ describe('progress', () => {
     expect(levels.map(l => isUnlocked(levels, p, l.id))).toEqual([true, true, false]);
   });
 
+  it('a completed mission stays open when a new one is inserted before it', () => {
+    const p = { [levels[2].id]: { completed: true, bestScore: 100, stars: 3, attempts: 1 } };
+    expect(isUnlocked(levels, p, levels[2].id)).toBe(true);
+  });
+
   it('a failed run does not unlock anything but counts the attempt', () => {
     const p = recordRun({}, 'a', ev(false, 0));
     expect(p.a).toEqual({ completed: false, bestScore: 0, stars: 0, attempts: 1 });

@@ -78,10 +78,10 @@ async function run() {
   const cdp = await page.createCDPSession();
   await page.goto(BASE, { waitUntil: 'networkidle0', timeout: 60000 });
 
-  await step('приложение загружается: редактор, карта, 21 миссия в списке, профиль', async () => {
+  await step('приложение загружается: редактор, карта, 23 миссии в списке, профиль', async () => {
     await waitForApp(page);
     const options = await page.$eval('[data-testid=mission-select]', s => s.options.length);
-    assert(options === 21, `миссий в списке: ${options}`);
+    assert(options === 23, `миссий в списке: ${options}`);
     assert((await text(page, '[data-testid=player-level]')).includes('Ур. 1'), 'нет уровня игрока');
     assert((await editorText(page)).includes('Drone.MoveForward'), 'стартовый код не загружен');
     await sleep(1500);
@@ -297,7 +297,7 @@ async function run() {
     await page.setOfflineMode(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.monaco-editor .view-line', { timeout: 30000 });
-    await page.waitForFunction(() => document.querySelector('[data-testid=mission-select]')?.options.length === 21, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('[data-testid=mission-select]')?.options.length === 23, { timeout: 15000 });
     assert((await text(page, '[data-testid=player-level]')).includes('Ур.'), 'профиль не показан офлайн');
     await page.waitForFunction(() => [...document.querySelectorAll('.monaco-editor .view-line')].some(l => l.textContent.trim().length > 0), { timeout: 15000 });
     const offlineCode = await editorText(page);

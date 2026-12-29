@@ -53,14 +53,16 @@ public sealed class PlayerService(IPlayerStore store)
             s.Technologies.OrderBy(t => t, StringComparer.Ordinal).ToList());
     }
 
-    /// <summary>Последовательность обучения: миссия открыта, если выполнена предыдущая в списке.</summary>
+    /// <summary>Последовательность обучения: миссия открыта, если выполнена предыдущая в списке (или она сама: курс пополняется).</summary>
     public async Task<bool> IsMissionUnlockedAsync(Guid playerId, string levelId, CancellationToken ct)
     {
         var index = Levels.List.ToList().FindIndex(l => l.Id == levelId);
         if (index <= 0) return index == 0;
 
         var s = await store.GetStateAsync(playerId, ct);
-        return s is not null && s.Progress.TryGetValue(Levels.List[index - 1].Id, out var prev) && prev.Completed;
+        if (s is null) return false;
+        bool Done(string id) => s.Progress.TryGetValue(id, out var p) && p.Completed;
+        return Done(levelId) || Done(Levels.List[index - 1].Id);
     }
 
     // ---------- запись результата запуска ----------

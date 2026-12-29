@@ -3,7 +3,7 @@ using Greenbyte.Domain;
 namespace Greenbyte.GameEngine;
 
 /// <summary>
-/// 21 миссия по этапам программы (ТЗ, раздел 3): команды → условия → циклы → данные → методы.
+/// 23 миссии по этапам программы (ТЗ, раздел 3): команды → условия → циклы → данные → методы.
 /// Порядок в списке = порядок прохождения. Идентификаторы стабильны (на них ссылается БД).
 /// </summary>
 internal static class Missions
@@ -514,6 +514,75 @@ internal static class Missions
                 "Словарь уже есть. Обойди его: foreach (var item in plan)",
                 "Для каждой пары посади item.Value растений культуры item.Key.",
                 "Внутри — for (int i = 0; i < item.Value; i++) { Plant(item.Key); MoveForward(); }"
+            }
+        },
+
+        new()
+        {
+            Id = "level-23", Title = "Список: копия ряда", Stage = 4, Difficulty = 3, Xp = 210,
+            Description = "Повтори верхний ряд на нижнем: те же культуры под теми же клетками. " +
+                          "Сначала осмотри ряд и запиши культуры в список, потом вернись по нижнему ряду и посади их. " +
+                          "На других полях длина ряда и порядок культур другие.",
+            StarterCode = "// List<T> растёт по мере добавления: Add, Count, seen[i].\nvar seen = new List<string>();\n",
+            Goal = Goals.RowCopied(0, 1, "Повторить верхний ряд на нижнем"),
+            OptimalCommands = 24, OptimalEnergy = 26,
+            CreateWorld = Map(new[] { ">WCCWC", "......" },
+                new MapOptions(Items: Items(("WheatSeed", 8), ("CarrotSeed", 8)))),
+            Variants = new[]
+            {
+                V("Другой порядок", new[] { ">CWWCW", "......" },
+                    new MapOptions(Items: Items(("WheatSeed", 8), ("CarrotSeed", 8)))),
+                V("Длинный ряд", new[] { ">WWCWCCW", "........" },
+                    new MapOptions(Items: Items(("WheatSeed", 8), ("CarrotSeed", 8))))
+            },
+            Dialog = new[]
+            {
+                G("Архив поля повреждён. Восстанови посадки по образцу."),
+                B("Сколько клеток в ряду, я заранее не знаю. Массив фиксированной длины тут неудобен.")
+            },
+            Concept = new Concept("List<T> — список",
+                "Список хранит значения по порядку и растёт сам. Add добавляет в конец, Count — сколько элементов, " +
+                "нумерация с 0, поэтому последний — list[list.Count - 1].",
+                "var seen = new List<string>();\nseen.Add(\"Wheat\");\nfor (int i = seen.Count - 1; i >= 0; i--)\n{\n    Drone.Plant(seen[i]);\n}"),
+            Hints = new[]
+            {
+                "Иди до стены: while (Drone.MoveForward()) и на каждой клетке добавляй Drone.Scan().Crop в список.",
+                "Спустись на нижний ряд: TurnRight, MoveForward, TurnRight.",
+                "Обратно ты идёшь с конца, поэтому читай список с конца: от seen.Count - 1 до 0."
+            }
+        },
+        new()
+        {
+            Id = "level-24", Title = "Чего не хватает", Stage = 4, Difficulty = 3, Xp = 220,
+            Description = "В коллекции станции должны быть пшеница, морковь, картофель и кукуруза. " +
+                          "Часть уже растёт в верхнем ряду. Осмотри его и посади в нижнем ряду по одному растению каждой " +
+                          "недостающей культуры. На других полях не хватает другого.",
+            StarterCode = "// Запомни, что уже растёт, и проверь через seen.Contains(...).\nvar seen = new List<string>();\n",
+            Goal = Goals.MissingPlanted(0, 1, new[] { "Wheat", "Carrot", "Potato", "Corn" },
+                "Посадить только недостающие культуры"),
+            OptimalCommands = 18, OptimalEnergy = 17,
+            CreateWorld = Map(new[] { ">w.c..", "......" },
+                new MapOptions(Items: Items(("WheatSeed", 2), ("CarrotSeed", 2), ("PotatoSeed", 2), ("CornSeed", 2)))),
+            Variants = new[]
+            {
+                V("Не хватает зерна", new[] { ">.cp..", "......" },
+                    new MapOptions(Items: Items(("WheatSeed", 2), ("CarrotSeed", 2), ("PotatoSeed", 2), ("CornSeed", 2)))),
+                V("Не хватает одной", new[] { ">kwp..", "......" },
+                    new MapOptions(Items: Items(("WheatSeed", 2), ("CarrotSeed", 2), ("PotatoSeed", 2), ("CornSeed", 2))))
+            },
+            Dialog = new[]
+            {
+                G("Коллекция семян неполная. Дубликаты не нужны."),
+                B("Значит, сначала запоминаю, что есть, а потом спрашиваю список про каждую культуру.")
+            },
+            Concept = new Concept("Contains — есть ли в списке",
+                "Contains отвечает true, если значение уже есть в списке. С ! получается «ещё нет».",
+                "if (!seen.Contains(\"Corn\"))\n{\n    Drone.Plant(\"Corn\");\n}"),
+            Hints = new[]
+            {
+                "Осмотри верхний ряд до стены и добавляй в список cell.Crop, если он не null.",
+                "Перейди на нижний ряд и переберите четыре культуры в foreach.",
+                "if (!seen.Contains(crop)) { Drone.Plant(crop); Drone.MoveForward(); }"
             }
         },
 

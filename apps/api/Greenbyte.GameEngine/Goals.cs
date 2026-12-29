@@ -104,6 +104,36 @@ public static class Goals
         return S(total > 0 && ok == total, ok, total);
     });
 
+    /// <summary>Ряд to повторяет культуры ряда from клетка в клетку; лишнего не посажено.</summary>
+    public static Goal RowCopied(int from, int to, string text) => new(text, sim =>
+    {
+        var total = 0;
+        var ok = 0;
+        for (var x = 0; x < sim.World.Width; x++)
+        {
+            var crop = sim.World.Cells[x, from].Plant?.Crop;
+            if (crop is null) continue;
+            total++;
+            if (sim.World.Cells[x, to].Plant?.Crop == crop) ok++;
+        }
+        var planted = sim.World.PlantedTotal.Values.Sum();
+        return S(total > 0 && ok == total && planted == total && sim.World.Uprooted == 0, ok, total);
+    });
+
+    /// <summary>В ряду to посажено по одному растению каждой культуры из all, которой нет в ряду from.</summary>
+    public static Goal MissingPlanted(int from, int to, IReadOnlyList<string> all, string text) => new(text, sim =>
+    {
+        HashSet<string> CropsIn(int y) => Enumerable.Range(0, sim.World.Width)
+            .Select(x => sim.World.Cells[x, y].Plant?.Crop).OfType<string>().ToHashSet();
+
+        var missing = all.Except(CropsIn(from)).ToList();
+        var added = CropsIn(to);
+        var ok = missing.Count(added.Contains);
+        var planted = sim.World.PlantedTotal.Values.Sum();
+        return S(missing.Count > 0 && ok == missing.Count && planted == missing.Count && sim.World.Uprooted == 0,
+            ok, missing.Count);
+    });
+
     public static Goal Orders(int n, string text) => new(text, sim =>
         S(sim.World.OrdersCompleted >= n, sim.World.OrdersCompleted, n));
 

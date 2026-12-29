@@ -31,11 +31,11 @@ export function recordRun(progress: ProgressMap, id: string, ev: Evaluation): Pr
   };
 }
 
-/** Последовательность обучения: первая миссия открыта всегда, следующая — после выполнения предыдущей. */
+/** Последовательность обучения: первая миссия открыта всегда, следующая — после выполнения предыдущей. Пройденная не закрывается, если курс пополнился. */
 export function isUnlocked(levels: LevelSummary[], progress: ProgressMap, id: string): boolean {
   const i = levels.findIndex(l => l.id === id);
   if (i <= 0) return i === 0 || levels.length === 0;
-  return !!progress[levels[i - 1].id]?.completed;
+  return !!progress[id]?.completed || !!progress[levels[i - 1].id]?.completed;
 }
 
 /** С какой миссии продолжить: первая невыполненная; если всё пройдено — последняя. */
