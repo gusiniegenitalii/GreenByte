@@ -92,6 +92,31 @@ public static class MissionSolutions
             }
             """,
 
+        ["level-23"] = """
+            var seen = new List<string>();
+            while (Drone.MoveForward()) { seen.Add(Drone.Scan().Crop); }
+            Drone.TurnRight(); Drone.MoveForward(); Drone.TurnRight();
+            for (int i = seen.Count - 1; i >= 0; i--)
+            {
+                Drone.Plant(seen[i]);
+                Drone.MoveForward();
+            }
+            """,
+
+        ["level-24"] = """
+            var seen = new List<string>();
+            while (Drone.MoveForward())
+            {
+                var cell = Drone.Scan();
+                if (cell.Crop != null) { seen.Add(cell.Crop); }
+            }
+            Drone.TurnRight(); Drone.MoveForward(); Drone.TurnRight();
+            foreach (var crop in new[] { "Wheat", "Carrot", "Potato", "Corn" })
+            {
+                if (!seen.Contains(crop)) { Drone.Plant(crop); Drone.MoveForward(); }
+            }
+            """,
+
         ["level-20"] = """
             void HarvestRow(int length)
             {

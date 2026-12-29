@@ -41,7 +41,7 @@ public class MissionCatalogTests
         // карточка с объяснением обязательна для миссий, где вводится новая конструкция (ТЗ, п. 5)
         foreach (var id in new[] { "level-01", "level-04", "level-06", "level-07", "level-08", "level-09", "level-10",
                                    "level-11", "level-12", "level-14", "level-16", "level-17", "level-18", "level-19",
-                                   "level-20", "level-21" })
+                                   "level-20", "level-21", "level-23", "level-24" })
             Assert.NotNull(Levels.Find(id)!.Concept);
     }
 
